@@ -2,8 +2,20 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
-# The app's own /metrics target is added with the metrics work (design.md §10, step 9).
 scrape_configs:
+  # The application (design.md §8): the server at /api/metrics, the queue worker on its own
+  # port inside the compose network. Neither is published to the host.
+  - job_name: app
+    metrics_path: /api/metrics
+    static_configs:
+      - targets: [app:8000]
+        labels: { service: app }
+
+  - job_name: worker
+    static_configs:
+      - targets: [worker:9464]
+        labels: { service: worker }
+
   - job_name: prometheus
     static_configs:
       - targets: [localhost:9090]

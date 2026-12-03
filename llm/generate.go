@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/tracing"
 
+	"app/metrics"
 	"app/models"
 )
 
@@ -163,6 +164,7 @@ func record[T any](ctx context.Context, task Task[T], attempt int, response Resp
 		status = models.GenerationInvalid
 		errorText = new(strings.Join(problems, "\n"))
 	}
+	observe(task.Step, response, status)
 
 	generation := models.AIGeneration{
 		CampaignID:       task.CampaignID,
@@ -224,4 +226,16 @@ func Revision(previous any, feedback string) string {
 	}
 
 	return b.String()
+}
+
+// observe counts a call in the process's metrics.
+func observe(step models.GenerationStep, response Response, status models.GenerationStatus) {
+	model := string(response.Model)
+	metrics.LLMRequests.WithLabelValues(string(step), model, string(status)).Inc()
+	metrics.LLMDuration.WithLabelValues(string(step), model).Observe(response.Latency.Seconds())
+	metrics.LLMTokens.WithLabelValues(model, "input").Add(float64(response.Usage.InputTokens))
+	metrics.LLMTokens.WithLabelValues(model, "output").Add(float64(response.Usage.OutputTokens))
+	metrics.LLMTokens.WithLabelValues(model, "cache_read").Add(float64(response.Usage.CacheReadTokens))
+	metrics.LLMTokens.WithLabelValues(model, "cache_write").Add(float64(response.Usage.CacheWriteTokens))
+	metrics.LLMCost.WithLabelValues(model).Add(Cost(response.Model, response.Usage).Float64())
 }

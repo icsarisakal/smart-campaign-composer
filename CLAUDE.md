@@ -84,9 +84,9 @@ Tüm servisler Docker Compose ile çalışır. Portlar host'a yalnızca `127.0.0
 
 | Servis | Adres | Not |
 |---|---|---|
-| app (web) | http://127.0.0.1:8000 | Laravel Go sunucusu, `/up` health check |
+| app (web) | http://127.0.0.1:8000 | Laravel Go sunucusu, `/up` health check, metrikler `/api/metrics` |
 | vite (dev) | http://127.0.0.1:5173 | Sadece geliştirmede |
-| worker | (port yok) | `./app queue:work --concurrency=N` |
+| worker | (host'a açık port yok) | `./app queue:work --concurrency=N`; metrikler compose ağında `worker:9464/metrics` |
 | scheduler | (port yok) | `./app schedule:work` |
 | postgres | 127.0.0.1:5432 | |
 | grafana | http://127.0.0.1:3000 | Loglar, metrikler, trace'ler tek ekranda |

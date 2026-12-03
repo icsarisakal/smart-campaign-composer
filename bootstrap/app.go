@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"time"
 
 	laravel "go.laravel.com"
@@ -18,6 +19,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/metrics"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -56,6 +58,16 @@ func Options() laravel.Options {
 		Ticks: []laravel.Tick{
 			// Campaign timelines are buffered in each process and written in batches.
 			{Name: "activity.flush", Every: 2 * time.Second, Run: activity.Flush, RunOnShutdown: true},
+			// Gauges read from the database are reported by the server only.
+			{
+				Name: "metrics.refresh", Every: 15 * time.Second, Immediately: true, Run: metrics.Refresh,
+				When: func(host laravel.Host) bool { return host.IsServer() },
+			},
+			// A worker has no HTTP server; it serves its metrics on a port of its own.
+			{
+				Name: "metrics.serve", Every: time.Minute, Immediately: true, Run: serveMetrics,
+				When: func(host laravel.Host) bool { return host.IsWorker() },
+			},
 		},
 
 		Services: laravel.BuildServices(services.New),
@@ -67,4 +79,10 @@ func share(r *web.Request) (inertia.Props, error) {
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 	}, nil
+}
+
+func serveMetrics(ctx context.Context) error {
+	metrics.Serve(services.From(ctx).MetricsAddr)
+
+	return nil
 }

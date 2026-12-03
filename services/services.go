@@ -22,6 +22,8 @@ type Services struct {
 	SummaryWindow time.Duration
 	// Activity buffers this process's campaign timeline lines until the next flush.
 	Activity *activity.Buffer
+	// MetricsAddr is where a queue worker serves its metrics (METRICS_ADDR).
+	MetricsAddr string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -30,6 +32,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Delivery:      newDelivery(env),
 		SummaryWindow: env.Value("SUMMARY_WINDOW", 48*time.Hour, time.ParseDuration),
 		Activity:      &activity.Buffer{},
+		MetricsAddr:   env.String("METRICS_ADDR", ":9464"),
 	}
 }
 

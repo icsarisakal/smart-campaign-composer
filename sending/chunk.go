@@ -16,6 +16,7 @@ import (
 	"app/brand"
 	"app/campaigns"
 	"app/delivery"
+	"app/metrics"
 	"app/models"
 )
 
@@ -72,6 +73,7 @@ const maxRetryStreak = 5
 
 func (j SendChunk) Handle(ctx context.Context) error {
 	started := time.Now()
+	defer func() { metrics.ChunkDuration.Observe(time.Since(started).Seconds()) }()
 	service := delivery.From(ctx)
 
 	compose, err := composerFor(ctx, j.CampaignID, service.WebhookSecret)
@@ -82,6 +84,7 @@ func (j SendChunk) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
 	recipients, err := db.Select[recipient](ctx, `select m.id, m.channel, m.to_address, m.campaign_content_id,
 			m.idempotency_key, cu.first_name
 		from messages m join customers cu on cu.id = m.customer_id
@@ -159,7 +162,7 @@ func (j SendChunk) skipIneligible(ctx context.Context) (int, error) {
 	}
 	args = append(args, reasonCapped, j.MessageIDs)
 
-	result, err := db.Exec(ctx, fmt.Sprintf(`update messages m set status = 'skipped', error = r.reason, updated_at = ?::timestamp
+	channels, err := db.Select[models.Channel](ctx, fmt.Sprintf(`update messages m set status = 'skipped', error = r.reason, updated_at = ?::timestamp
 		from (
 			select m.id, case
 				when c.status = 'cancelled' then ?
@@ -172,13 +175,13 @@ func (j SendChunk) skipIneligible(ctx context.Context) (int, error) {
 			left join customer_consents cc on cc.customer_id = m.customer_id and cc.channel = m.channel
 			where m.id = any(?) and m.status = 'queued'
 		) r
-		where m.id = r.id and r.reason is not null`, capped), args...)
-	if err != nil {
-		return 0, err
+		where m.id = r.id and r.reason is not null
+		returning m.channel`, capped), args...)
+	for _, ch := range channels {
+		metrics.MessagesSent.WithLabelValues(string(ch), "skipped").Inc()
 	}
-	n, err := result.RowsAffected()
 
-	return int(n), err
+	return len(channels), err
 }
 
 // throttle takes a slot of the provider's rate, waiting for it when the wait is
@@ -188,9 +191,14 @@ func throttle(ctx context.Context, ch models.Channel, perSecond int) error {
 	for range 100 {
 		_, err := rate.Attempt(ctx, "provider:"+string(ch), rate.PerSecond(perSecond))
 		tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err)
-		if !ok || tooMany.RetryAfter >= maxThrottleWait {
+		if !ok {
 			return err
 		}
+		if tooMany.RetryAfter >= maxThrottleWait {
+			metrics.Throttled.WithLabelValues(string(ch), "released").Inc()
+			return err
+		}
+		metrics.Throttled.WithLabelValues(string(ch), "waited").Inc()
 
 		select {
 		case <-ctx.Done():
@@ -221,24 +229,30 @@ func (j SendChunk) send(ctx context.Context, service *delivery.Service, compose 
 		now := date.Now(ctx).UTC()
 		if locked[0].CampaignStatus == models.Cancelled {
 			t.skipped++
+			metrics.MessagesSent.WithLabelValues(string(r.Channel), "skipped").Inc()
 			_, err := db.Exec(ctx, `update messages set status = 'skipped', error = ?, updated_at = ? where id = ?`, reasonCancelled, now, r.ID)
 			return err
 		}
 
+		sendStarted := time.Now()
 		providerID, sendErr := deliver(ctx, service, compose, r)
+		metrics.ProviderSend.WithLabelValues(string(r.Channel)).Observe(time.Since(sendStarted).Seconds())
 		if _, rejected := errors.AsType[*delivery.PermanentError](sendErr); rejected {
 			t.failed++
+			metrics.MessagesSent.WithLabelValues(string(r.Channel), "failed").Inc()
 			_, err := db.Exec(ctx, `update messages set status = 'failed', error = ?, attempts = attempts + 1, updated_at = ? where id = ?`,
 				sendErr.Error(), now, r.ID)
 			return err
 		}
 		if sendErr != nil {
 			failed = sendErr
+			metrics.MessagesSent.WithLabelValues(string(r.Channel), "retry").Inc()
 			_, err := db.Exec(ctx, `update messages set error = ?, attempts = attempts + 1, updated_at = ? where id = ?`, sendErr.Error(), now, r.ID)
 			return err
 		}
 
 		t.sent++
+		metrics.MessagesSent.WithLabelValues(string(r.Channel), "sent").Inc()
 		_, err = db.Exec(ctx, `update messages set status = 'sent', provider_msg_id = ?, sent_at = ?, error = null,
 				attempts = attempts + 1, updated_at = ? where id = ?`, providerID, now, now, r.ID)
 
