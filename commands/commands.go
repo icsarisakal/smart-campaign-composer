@@ -7,4 +7,5 @@ var All = []laravel.Command{
 	&LLMPlan{},
 	&SegmentGenerate{},
 	&ContentGenerate{},
+	&CampaignLoadTest{},
 }
