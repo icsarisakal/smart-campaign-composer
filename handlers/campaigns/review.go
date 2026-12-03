@@ -99,6 +99,11 @@ func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
+	timeline, err := model.Query[models.ActivityLog]().WhereEq("campaign_id", c.ID).
+		OrderByDesc("created_at").OrderByDesc("id").Limit(100).Get(r)
+	if err != nil {
+		return nil, err
+	}
 
 	var open *campaigns.Round
 	if rounds := campaigns.RoundsOf(c); c.Stage == models.StageClarifying && len(rounds) > 0 {
@@ -122,6 +127,7 @@ func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
 		"calls":     calls,
 		"delivery":  delivery,
 		"results":   results,
+		"timeline":  timeline,
 		"polling":   c.Stage == models.StageGenerating || c.Stage == models.StageSending || c.Stage == models.StageSummarizing,
 	}, nil
 }

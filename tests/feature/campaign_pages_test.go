@@ -287,3 +287,28 @@ func TestTheReviewScreenShowsASentCampaignsResultsAndSummary(t *testing.T) {
 		AssertProp("results.insights.0.recommendations.0.area", "audience").
 		AssertProp("polling", false)
 }
+
+func TestTheReviewScreenShowsTheCampaignsTimeline(t *testing.T) {
+	client := tests.New(t)
+	c, _ := reviewedCampaign(t, client)
+	approveParts(t, client, c.ID, campaigns.PartPlan)
+
+	client.Get(fmt.Sprintf("/campaigns/%d", c.ID)).
+		AssertOK().
+		AssertProp("timeline.0.type", "approval.changed").
+		AssertProp("timeline.0.actor", "user")
+}
+
+func TestTheAuditPageFiltersByEntityAndActor(t *testing.T) {
+	client := tests.New(t)
+	c, _ := reviewedCampaign(t, client)
+	approveParts(t, client, c.ID, campaigns.PartPlan)
+
+	client.Get(fmt.Sprintf("/audit?entity=campaign&entity_id=%d&actor=user", c.ID)).
+		AssertOK().
+		AssertInertia("Audit/Index").
+		AssertProp("entries.0.action", "approval.changed").
+		AssertProp("entries.0.entity_id", c.ID).
+		AssertProp("more", false)
+	client.Get("/audit?actor=ai").AssertOK().AssertProp("entries.0.actor", "ai")
+}

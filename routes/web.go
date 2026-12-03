@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/aisettings"
+	"app/handlers/auditlogs"
 	"app/handlers/brandsettings"
 	"app/handlers/campaignanswers"
 	"app/handlers/campaignapprovals"
@@ -64,6 +65,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/themes/{theme}/chat", themechats.Store).Name("themes.chat.store")
 	route.Post("/themes/{theme}/previews", themepreviews.Store).Name("themes.previews.store")
 	route.Post("/themes/{theme}/revisions/{revision}/restore", themerestores.Store).Name("themes.revisions.restore")
+
+	route.Get("/audit", auditlogs.Index).Name("audit.index")
 
 	route.Get("/settings/brand", brandsettings.Edit).Name("settings.brand.edit")
 	route.Put("/settings/brand", brandsettings.Update).Name("settings.brand.update")

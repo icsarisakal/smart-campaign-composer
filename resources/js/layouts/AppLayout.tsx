@@ -8,6 +8,7 @@ const navigation = [
     { href: '/themes', label: 'Temalar' },
     { href: '/settings/brand', label: 'Marka' },
     { href: '/settings/ai', label: 'AI ayarları' },
+    { href: '/audit', label: 'Denetim' },
 ];
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {

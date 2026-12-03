@@ -8,6 +8,7 @@ import PlanCard from '../../components/campaign/PlanCard';
 import ResultsPanel from '../../components/campaign/ResultsPanel';
 import SchedulePanel from '../../components/campaign/SchedulePanel';
 import SegmentCard from '../../components/campaign/SegmentCard';
+import Timeline, { type ActivityLine } from '../../components/campaign/Timeline';
 import {
     partLabels,
     stageLabels,
@@ -34,6 +35,7 @@ interface Props {
     calls: Call[];
     delivery: ChannelDelivery[] | null;
     results: Results | null;
+    timeline: ActivityLine[];
     polling: boolean;
 }
 
@@ -48,6 +50,7 @@ export default function Show({
     calls,
     delivery,
     results,
+    timeline,
     polling,
 }: Props) {
     const { start, stop } = usePoll(2000, {}, { autoStart: false });
@@ -159,6 +162,8 @@ export default function Show({
             </div>
 
             {plan && <SchedulePanel campaign={campaign} missing={missing ?? []} onCommand={nudge} />}
+
+            <Timeline campaignId={campaign.id} lines={timeline} />
 
             <AiCalls calls={calls} />
         </AppLayout>
