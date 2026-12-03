@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"crypto/md5"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	"app/campaigns"
 	"app/database/factories"
+	"app/delivery"
 	"app/models"
 	"app/sending"
 	"app/tests"
@@ -146,4 +148,170 @@ func TestACancelledCampaignIsNotSent(t *testing.T) {
 		t.Errorf("started = %+v, want no send", started)
 	}
 	client.AssertDatabaseMissing("messages", db.Values{"campaign_id": c.ID})
+}
+
+func providerFake(client *laraveltest.Client) *delivery.Fake {
+	return delivery.From(client.Context()).SMS.(*delivery.Fake)
+}
+
+// queuedCampaign schedules a campaign on channels and writes its messages.
+func queuedCampaign(t *testing.T, client *laraveltest.Client, channels []models.Channel) (models.Campaign, []models.Message) {
+	t.Helper()
+	c, _ := scheduledCampaign(t, client, channels, false)
+	startSending(t, client, c.ID)
+
+	return c, messagesOf(t, client, c.ID)
+}
+
+func chunkOf(c models.Campaign, messages []models.Message) sending.SendChunk {
+	ids := make([]int64, 0, len(messages))
+	for _, m := range messages {
+		ids = append(ids, m.ID)
+	}
+
+	return sending.SendChunk{CampaignID: c.ID, MessageIDs: ids}
+}
+
+func message(t *testing.T, client *laraveltest.Client, id int64) models.Message {
+	t.Helper()
+	m, err := model.Find[models.Message](client.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return m
+}
+
+func TestASendChunkPersonalisesAndSendsEachMessageOnce(t *testing.T) {
+	client := tests.New(t)
+	customer := smsCustomer(client, "Ankara", false)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+	if _, err := db.Table("campaign_contents").WhereEq("campaign_id", c.ID).
+		Update(client.Context(), db.Values{"body_text": "{{ad}}, kışa %20 indirim!"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+
+	fake := providerFake(client)
+	if len(fake.SMS) != 1 || fake.SMS[0].Text != customer.FirstName+", kışa %20 indirim! Iptal icin RET yazip 3333'e gonderin." ||
+		fake.SMS[0].To != *customer.Phone {
+		t.Fatalf("sent %+v", fake.SMS)
+	}
+	got := message(t, client, messages[0].ID)
+	if got.Status != models.MessageSent || got.ProviderMsgID == nil || got.SentAt == nil || got.Attempts != 1 {
+		t.Errorf("message = %s, provider id %v, sent at %v, attempts %d", got.Status, got.ProviderMsgID, got.SentAt, got.Attempts)
+	}
+}
+
+func TestASendChunkFillsTheNameAndUnsubscribeLinkOfAnEmail(t *testing.T) {
+	client := tests.New(t)
+	customer := smsCustomer(client, "Ankara", true)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.Email})
+
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+
+	emails := providerFake(client).Emails
+	if len(emails) != 1 {
+		t.Fatalf("sent %d e-mails, want 1", len(emails))
+	}
+	link := sending.UnsubscribeLink("https://shop.example.com/abonelik/iptal", messages[0].ID, "")
+	if !strings.Contains(emails[0].HTML, customer.FirstName+", kış bakımı zamanı") || !strings.Contains(emails[0].HTML, link) ||
+		strings.Contains(emails[0].HTML, "{{ad}}") || !strings.Contains(emails[0].Text, link) {
+		t.Errorf("e-mail is missing the name or the recipient's unsubscribe link %q", link)
+	}
+}
+
+func TestASendChunkFailsARejectedMessageAndGoesOn(t *testing.T) {
+	client := tests.New(t)
+	rejected := smsCustomer(client, "Ankara", false)
+	smsCustomer(client, "Ankara", false)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+	providerFake(client).FailFor(*rejected.Phone, &delivery.PermanentError{Reason: "invalid phone number"})
+
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+
+	client.AssertDatabaseHas("messages", db.Values{"customer_id": rejected.ID, "status": "failed", "attempts": 1})
+	client.AssertDatabaseCount("messages", 2)
+	if n := providerFake(client).Sent(); n != 1 {
+		t.Errorf("sent %d, want the other message", n)
+	}
+}
+
+func TestASendChunkRetriesAProviderOutage(t *testing.T) {
+	client := tests.New(t)
+	customer := smsCustomer(client, "Ankara", false)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+	providerFake(client).FailFor(*customer.Phone, &delivery.TransientError{Err: errors.New("503")})
+
+	client.Attempt(chunkOf(c, messages)).AssertFailed()
+	if got := message(t, client, messages[0].ID); got.Status != models.MessageQueued || got.Attempts != 1 {
+		t.Errorf("after the outage the message is %s with %d attempts", got.Status, got.Attempts)
+	}
+
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+	if got := message(t, client, messages[0].ID); got.Status != models.MessageSent || got.Attempts != 2 {
+		t.Errorf("after the retry the message is %s with %d attempts", got.Status, got.Attempts)
+	}
+}
+
+func TestASendChunkGoesBackOnTheQueueAtTheRateLimit(t *testing.T) {
+	client := tests.New(t)
+	smsCustomer(client, "Ankara", false)
+	smsCustomer(client, "Ankara", false)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+	delivery.From(client.Context()).Limits.SMS = 1
+
+	client.Attempt(chunkOf(c, messages)).AssertReleased()
+
+	if n := providerFake(client).Sent(); n != 1 {
+		t.Errorf("sent %d before the limit, want 1", n)
+	}
+	client.Travel(2 * time.Second)
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+	if n := providerFake(client).Sent(); n != 2 {
+		t.Errorf("sent %d after the wait, want 2", n)
+	}
+}
+
+func TestASendChunkSkipsMessagesThatMayNoLongerBeSent(t *testing.T) {
+	client := tests.New(t)
+	withdrawn := smsCustomer(client, "Ankara", false)
+	suppressed := smsCustomer(client, "Ankara", false)
+	capped := smsCustomer(client, "Ankara", false)
+	smsCustomer(client, "Ankara", false)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+
+	if _, err := db.Table("customer_consents").WhereEq("customer_id", withdrawn.ID).
+		Update(client.Context(), db.Values{"status": models.OptOut}); err != nil {
+		t.Fatal(err)
+	}
+	suppress(t, client, models.SMS, *suppressed.Phone)
+	client.Create(factories.Message.For("customer", capped), func(m *models.Message) { m.SentAt = new(client.Now()) })
+
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+
+	client.AssertDatabaseHas("messages", db.Values{"customer_id": withdrawn.ID, "status": "skipped", "error": "izin geri çekildi"})
+	client.AssertDatabaseHas("messages", db.Values{"customer_id": suppressed.ID, "status": "skipped", "error": "adres kara listede"})
+	client.AssertDatabaseHas("messages", db.Values{"campaign_id": c.ID, "customer_id": capped.ID, "status": "skipped", "error": "frekans sınırı"})
+	if n := providerFake(client).Sent(); n != 1 {
+		t.Errorf("sent %d, want only the eligible customer", n)
+	}
+}
+
+func TestASendChunkSendsNothingForACancelledCampaign(t *testing.T) {
+	client := tests.New(t)
+	smsCustomer(client, "Ankara", false)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+	if _, err := db.Table("campaigns").WhereEq("id", c.ID).Update(client.Context(), db.Values{"status": models.Cancelled}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
+
+	client.AssertDatabaseHas("messages", db.Values{"campaign_id": c.ID, "status": "skipped", "error": "kampanya iptal edildi"})
+	if n := providerFake(client).Sent(); n != 0 {
+		t.Errorf("sent %d messages of a cancelled campaign", n)
+	}
 }
