@@ -1,7 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
-const navigation = [{ href: '/settings/ai', label: 'AI ayarları' }];
+const navigation = [
+    { href: '/segments/lab', label: 'Segment Lab' },
+    { href: '/settings/ai', label: 'AI ayarları' },
+];
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
     const { url, flash } = usePage();
