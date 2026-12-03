@@ -24,3 +24,7 @@ ai-sessions/**/.txt.*
 graphify-out/graph.json
 graphify-out/graph.html
 .DS_Store
+
+# .claude/skills script'lerinin Python bytecode'u
+__pycache__/
+*.pyc

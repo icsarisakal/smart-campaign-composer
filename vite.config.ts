@@ -8,7 +8,8 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     lint: {
         // k6 scripts run in k6's own runtime, whose modules the type checker cannot see.
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'loadtest/k6/**'],
+        // .claude/skills is third-party skill code, kept as installed.
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'loadtest/k6/**', '.claude/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
