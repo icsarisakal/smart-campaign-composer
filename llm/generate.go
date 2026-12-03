@@ -51,10 +51,10 @@ type Task[T any] struct {
 // MaxAttempts calls in all. A refusal or an outage that outlasts the SDK's retries is
 // tried once on the fallback model, which then serves the remaining attempts. Every
 // call is written to ai_generations.
-func Generate[T any](ctx context.Context, client Client, task Task[T]) (T, error) {
+func Generate[T any](ctx context.Context, service *Service, task Task[T]) (T, error) {
 	var zero T
 
-	settings, err := LoadSettings(ctx)
+	settings, err := service.Settings(ctx)
 	if err != nil {
 		return zero, err
 	}
@@ -66,11 +66,11 @@ func Generate[T any](ctx context.Context, client Client, task Task[T]) (T, error
 	messages := task.Messages
 	var problems []string
 	for attempt := 1; attempt <= MaxAttempts; attempt++ {
-		response, err := call(ctx, client, task, current, messages, attempt)
+		response, err := call(ctx, service.Client, task, current, messages, attempt)
 		if err != nil && shouldFallBack(err) && settings.Fallback != "" && settings.Fallback != current {
 			slog.WarnContext(ctx, "LLM falling back to another model.", "step", task.Step, "from", current, "to", settings.Fallback, "error", err)
 			current = settings.Fallback
-			response, err = call(ctx, client, task, current, messages, attempt)
+			response, err = call(ctx, service.Client, task, current, messages, attempt)
 		}
 		if err != nil {
 			span.SetStatus(codes.Error, err.Error())

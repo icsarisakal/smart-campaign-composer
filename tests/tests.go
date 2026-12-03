@@ -19,6 +19,8 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"FEATURE_STORE":        "memory",
 			"INERTIA_SSR":          "false",
 			"LLM_DRIVER":           "fake",
+			"LLM_MODEL":            "claude-opus-5-5",
+			"LLM_FALLBACK_MODEL":   "claude-sonnet-5-5",
 			"MAIL_MAILER":          "log",
 			"OTEL_SDK_DISABLED":    "true",
 			"QUEUE_CONNECTION":     "sync",

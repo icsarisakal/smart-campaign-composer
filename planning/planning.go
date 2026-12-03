@@ -75,8 +75,8 @@ type Input struct {
 
 const maxQuestions = 3
 
-func Generate(ctx context.Context, client llm.Client, input Input) (Result, error) {
-	return llm.Generate(ctx, client, llm.Task[Result]{
+func Generate(ctx context.Context, service *llm.Service, input Input) (Result, error) {
+	return llm.Generate(ctx, service, llm.Task[Result]{
 		Step:       models.StepPlan,
 		Prompt:     Prompt,
 		Schema:     Schema,

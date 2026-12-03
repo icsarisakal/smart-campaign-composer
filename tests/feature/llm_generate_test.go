@@ -19,6 +19,10 @@ type answer struct {
 	Answer string `json:"answer"`
 }
 
+func service(client llm.Client) *llm.Service {
+	return &llm.Service{Client: client, Defaults: llm.DefaultSettings}
+}
+
 func answerTask() llm.Task[answer] {
 	return llm.Task[answer]{
 		Step:      models.StepPlan,
@@ -40,7 +44,7 @@ func TestGenerateReturnsAValidOutputAndRecordsTheCall(t *testing.T) {
 	client := tests.New(t)
 	fake := llm.NewFake().Reply(answer{Answer: "ok"})
 
-	out, err := llm.Generate(client.Context(), fake, answerTask())
+	out, err := llm.Generate(client.Context(), service(fake), answerTask())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +65,7 @@ func TestGenerateSendsTheProblemsBackAndAcceptsTheCorrection(t *testing.T) {
 	client := tests.New(t)
 	fake := llm.NewFake().Reply(answer{Answer: "nope"}).Reply(answer{Answer: "ok"})
 
-	if _, err := llm.Generate(client.Context(), fake, answerTask()); err != nil {
+	if _, err := llm.Generate(client.Context(), service(fake), answerTask()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,7 +81,7 @@ func TestGenerateGivesUpAfterTheLastCorrection(t *testing.T) {
 	client := tests.New(t)
 	fake := llm.NewFake().Reply(answer{Answer: "a"}).Reply(answer{Answer: "b"}).Reply(answer{Answer: "c"})
 
-	_, err := llm.Generate(client.Context(), fake, answerTask())
+	_, err := llm.Generate(client.Context(), service(fake), answerTask())
 
 	var invalid *llm.InvalidOutputError
 	if !errors.As(err, &invalid) {
@@ -90,7 +94,7 @@ func TestGenerateFallsBackToTheFallbackModelOnARefusal(t *testing.T) {
 	client := tests.New(t)
 	fake := llm.NewFake().Fail(&llm.RefusalError{Category: "cyber"}).Reply(answer{Answer: "nope"}).Reply(answer{Answer: "ok"})
 
-	if _, err := llm.Generate(client.Context(), fake, answerTask()); err != nil {
+	if _, err := llm.Generate(client.Context(), service(fake), answerTask()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -110,7 +114,7 @@ func TestGenerateReturnsTheErrorWhenTheFallbackIsOff(t *testing.T) {
 	}
 	fake := llm.NewFake().Fail(&llm.RateLimitError{RetryAfter: 7 * time.Second, Err: errors.New("429")})
 
-	_, err := llm.Generate(client.Context(), fake, answerTask())
+	_, err := llm.Generate(client.Context(), service(fake), answerTask())
 
 	if wait, ok := llm.RetryAfter(err); !ok || wait != 7*time.Second {
 		t.Errorf("RetryAfter(%v) = %s, %v; want 7s, true", err, wait, ok)
@@ -134,7 +138,7 @@ func TestSaveSettingsTurnsOffAFallbackThatMatchesTheModel(t *testing.T) {
 
 func assertSettings(t *testing.T, ctx context.Context, want llm.Settings) {
 	t.Helper()
-	got, err := llm.LoadSettings(ctx)
+	got, err := llm.LoadSettings(ctx, llm.DefaultSettings)
 	if err != nil {
 		t.Fatal(err)
 	}

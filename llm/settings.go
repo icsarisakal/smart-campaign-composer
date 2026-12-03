@@ -21,19 +21,43 @@ type Settings struct {
 	Fallback Model `json:"fallback"`
 }
 
+// DefaultSettings apply until the panel saves a choice. LLM_MODEL and
+// LLM_FALLBACK_MODEL override them per environment (development uses Sonnet).
 var DefaultSettings = Settings{Model: Opus, Fallback: Sonnet}
 
-func LoadSettings(ctx context.Context) (Settings, error) {
+// Service is what the application holds: the client and the defaults of this
+// environment.
+type Service struct {
+	Client   Client
+	Defaults Settings
+}
+
+func (s *Service) Settings(ctx context.Context) (Settings, error) {
+	return LoadSettings(ctx, s.Defaults)
+}
+
+// ParseModel returns the model named by id, if it is one of Models.
+func ParseModel(id string) (Model, bool) {
+	for _, m := range Models {
+		if string(m) == id {
+			return m, true
+		}
+	}
+
+	return "", false
+}
+
+func LoadSettings(ctx context.Context, defaults Settings) (Settings, error) {
 	setting, err := model.Find[models.Setting](ctx, settingsKey)
 	var notFound *db.NotFoundError
 	if errors.As(err, &notFound) {
-		return DefaultSettings, nil
+		return defaults, nil
 	}
 	if err != nil {
 		return Settings{}, err
 	}
 
-	settings := DefaultSettings
+	settings := defaults
 	if err := json.Unmarshal(setting.Value.V, &settings); err != nil {
 		return Settings{}, err
 	}

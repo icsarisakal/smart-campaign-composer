@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/llm"
+	"app/services"
 )
 
 type modelOption struct {
@@ -32,7 +33,7 @@ type usageRow struct {
 }
 
 func Edit(r *web.Request) *web.Response {
-	settings, err := llm.LoadSettings(r)
+	settings, err := services.From(r).LLM.Settings(r)
 	if err != nil {
 		return web.Fail(err)
 	}
