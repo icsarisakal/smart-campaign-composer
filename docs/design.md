@@ -38,11 +38,18 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
 3. **Müşteri / Kitle Verisi:** Profil, davranış olayları, SMS/e-posta izni (İYS). Seed verisi sahtedir.
 4. **Segment Motoru:** AI SQL yazmaz, JSON DSL üretir. DSL izinli alan kataloğuna göre doğrulanır, sonra parametreli SQL'e çevrilir. Çıktısı önizlemedir: kitle büyüklüğü ve örnek kişiler.
 5. **İçerik Üretimi:**
-   - SMS: Türkçe karakter varsa 70, yoksa 160 karakter; parça sayısı hesaplanır, ret metni eklenir.
-   - E-posta: Marka Teması üzerine kurulur.
-   - `{{ad}}` kişiselleştirme.
-   - A/B **opsiyonel**, sadece e-postada, kitle 50/50 bölünür.
-   - 5a · **Marka Teması:** E-posta HTML/CSS şablonu. Claude ile sohbet ederek ya da HTML/CSS'i elle düzenleyerek güncellenir; versiyon geçmişi ve önizleme vardır.
+   - SMS (`sms` paketi): tam GSM 03.38 alfabesi kontrol edilir. Her karakter GSM-7'deyse 160 (çok parçada 153), değilse UCS-2 ile 70 (67). ü, ö, Ü, Ö, Ç GSM-7'dedir; ş, ğ, ı, İ, ç, Ş, Ğ mesajı UCS-2'ye düşürür. `€ [ ] { } ^ ~ \ |` iki birim sayılır.
+     - Ret metni (marka ayarlarından) her mesajın sonuna eklenir; Claude yazmaz. Ret metni dahil **en fazla 2 parça**.
+     - Boyut en kötü duruma göre hesaplanır: `{{ad}}` yerine segmentteki en uzun ad; segmentte GSM-7 dışı harfli bir ad varsa UCS-2. `campaign_contents.sms_encoding/sms_parts` bu değerdir; alıcı başına gerçek kodlama gönderimde hesaplanır.
+     - Sınır aşılırsa Claude'a karakter sayısı, kodlama ve UCS-2'ye düşüren harfler geri gönderilir.
+   - E-posta: Claude HTML yazmaz; yapılandırılmış bloklar yazar (`subject` ≤ 78, `preheader` ≤ 110, `headline` ≤ 90, 1–5 paragraf ≤ 600, `cta {label ≤ 30, url}`). Bloklar `html/template` ile Marka Teması'na yerleştirilir (içerik her zaman kaçışlanır) ve düz metin sürümü üretilir. CTA adresi https ve marka sitesinin alan adında (ya da alt alan adında) olmalıdır.
+   - `{{ad}}` kişiselleştirme: tek izinli yer tutucu; SMS'te en fazla bir kez. HTML ve metin `{{ad}}` ile saklanır, gönderimde doldurulur.
+   - A/B **opsiyonel**, sadece e-postada, kitle 50/50 bölünür. A fayda, B aciliyet/merak açısıyla yazılır; `AvoidSubject` verilirse B'nin konu satırı A'dan farklı olmak zorundadır.
+   - İçerik `content.StoreSMS/StoreEmail` ile yazılır; aynı kanal/varyant yeniden üretilirse `version` artar ve onay `pending`'e döner. İçerik arayüzü 6. adımdaki onay ekranındadır; `content:generate "brief"` komutu plan → segment → içerik zincirini terminalde çalıştırır.
+   - 5a · **Marka Teması:** E-posta HTML/CSS şablonu (Go `html/template`). Claude ile sohbet ederek (`theme@v1`) ya da HTML/CSS'i elle düzenleyerek güncellenir; her değişiklik `theme_revisions`'a yeni sürüm olarak yazılır, eski sürüme dönmek de yeni sürüm oluşturur. Önizleme örnek içerikle, `sandbox` iframe içinde.
+     - Doğrulama (elle ve sohbet aynı): şablon parse ve render edilmeli; `{{.Preheader}}`, `{{.Headline}}`, paragraflar, `{{.CTALabel}}`, `{{.CTAURL}}`, `{{.UnsubscribeURL}}` görünmeli; script, `on*` olayları, `javascript:`, form/iframe/embed/base, meta refresh ve CSS'te `@import`/`expression`/`</style` yasak.
+     - Varsayılan tema bir migration ile gelir (uygulama onsuz e-posta render edemez). Temalar listesinden kopya oluşturulup varsayılan yapılabilir.
+   - **Marka ayarları** (`/settings/brand`, `settings.brand`): marka adı, site adresi (CTA alan adı), SMS ret metni (GSM-7 olmak zorunda; değilse her SMS 70 karaktere düşer), abonelikten çıkma adresi.
 6. **Onay (insan):** Plan, segment ve içerik ayrı ayrı onaylanır, reddedilir ya da düzeltilir. Tek bir parça geri bildirimle yeniden ürettirilebilir. Elle yapılan düzenleme workflow'dan geçmez: DB güncellenir, version artar, audit log yazılır.
 7. **Zamanlama & Durum:** Durumlar `Taslak → Planlandı → Gönderildi`, artı `İptal`.
    - Onay verilince kampanya Planlandı olur.
