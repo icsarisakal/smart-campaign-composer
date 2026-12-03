@@ -109,22 +109,30 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 
 - **SegmentFieldCatalogDTO:** Claude'a ve motora verilen izinli alanlar: `field`, `label`, `type`, `operators[]`, `enum_values?`.
 - **SegmentDefinitionDTO:** Claude'un ürettiği kural; `segments.definition` alanına yazılır.
-  - `version`
-  - `channel`: sms | email
+  - `version` (1)
+  - `channels`: [sms, email] — kampanyanın kullandığı bütün kanallar. Tek `channel` yerine dizi: bir kampanya iki kanalı birlikte kullanabilir; izin ve frekans elemesi kanal başına yapılır.
   - `match`: all | any
   - `conditions[]`: ConditionDTO
   - `events[]`: EventConditionDTO
-  - `exclude`: { `no_consent`, `freq_cap_days` }
-- **ConditionDTO:** `field`, `operator`, `value`.
-- **EventConditionDTO:** `event_type`, `did`, `within_days`, `min_count`, `filters[]`.
+  - `exclude`: { `no_consent`, `freq_cap_days` } — `no_consent` her zaman true olmalı (İYS); `freq_cap_days` 0–90.
+- **ConditionDTO:** `field`, `operator`, `value`. Değerin biçimi alanın tipine göre: sayı, `between` için [alt, üst], enum değeri, `in`/`not_in` için liste, `is` için true/false.
+- **EventConditionDTO:** `event_type`, `did`, `within_days` (1–365), `min_count` (`did: false` ise 1), `filters[]` (olayın kendi özellikleri üzerinde ConditionDTO).
 - **CustomerSegmentViewDTO:** Motorun değerlendirdiği düzleştirilmiş müşteri. `v_customer_segment` view'ı customers, customer_metrics ve customer_consents'ten üretilir.
 - **SegmentPreviewDTO:** Motorun döndürdüğü önizleme.
-  - `segment_id`, `total_matched`
-  - `reachable_sms`, `reachable_email`, `excluded_no_consent`
-  - `sample[]` (10 kişi)
-  - `warnings[]`
+  - `total_matched`, `reachable` (en az bir kanalda), `reachable_sms`, `reachable_email` (kullanılmayan kanalda null)
+  - `excluded_no_consent` (seçilen hiçbir kanalda izin + adres yok), `excluded_freq_cap` (izinli olduğu her kanalda frekans sınırına takılıyor). `reachable + excluded_no_consent + excluded_freq_cap = total_matched`.
+  - `sample[]` (10 ulaşılabilir kişi: ad ve soyadın baş harfi, şehir, yaş, metrikler, kanallar; e-posta/telefon yok)
+  - `warnings[]` (eşleşme yok, kimseye ulaşılamıyor, kitle < 50, eşleşenlerin %40'ından fazlası izinsiz, müşterilerin yarısından fazlası)
+  - Segment kaydı için `segment.Refresh` önizlemeyi çalıştırıp `estimated_size` (ulaşılabilir) ve `computed_at`'i yazar.
 
-Motorun adımları: DSL'i katalogla doğrula, parametreli SQL'e çevir, view üzerinde çalıştır, izinsizleri ve frekans sınırına takılanları ele.
+**Katalog** (`segment/catalog.go`): `age`, `gender`, `city` (değerler DB'den), `language`, `signup_days_ago`, `total_orders`, `total_spent`, `avg_order_value`, `days_since_last_order`, `last_seen_days_ago`, `has_ordered`. Olaylar: `session_start` (device), `product_view`, `search`, `wishlist_add` (category), `add_to_cart` (category, price), `purchase` (category, amount). Her alanın SQL ifadesi katalogdadır; tanımdan hiçbir zaman sütun adı alınmaz.
+- Hiç sipariş vermemiş müşterinin `days_since_last_order` değeri yoktur ve o alanla eşleşmez; "hiç almamış" için `has_ordered: false` kullanılır. Prompt bunu Claude'a da söyler.
+
+Motorun adımları: DSL'i katalogla doğrula, parametreli SQL'e çevir (her değer bağlanır, olay pencereleri ve frekans sınırı uygulama saatine göre hesaplanır), view üzerinde 5 saniyelik `statement_timeout` ile çalıştır, kanal başına izinsizleri ve frekans sınırına takılanları ele.
+
+**AI ile üretim:** `segment@v1` prompt'u ve şeması; katalog sistem prompt'unda (cache'lenir). Doğrulayıcının bulduğu sorunlar düzeltme döngüsüne girer; kanallar istenenlerle birebir aynı olmalıdır.
+
+**Segment Lab** (`/segments/lab`): kitle tarifi → Claude ile tanım → JSON düzenleme → önizleme. 6. adımdaki onay ekranı aynı uçları kullanacak. `segment:generate "tarif" --channels=sms,email` komutu aynı akışı terminalde çalıştırır.
 
 ## 6. Durum geçişleri
 
