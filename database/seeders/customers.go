@@ -15,6 +15,7 @@ import (
 	"app/actions"
 	"app/database/factories"
 	"app/models"
+	"app/segment"
 )
 
 const defaultCustomerCount = 20_000
@@ -169,7 +170,7 @@ func newProfile(fake *factory.Faker, now time.Time) profile {
 	return profile{
 		persona:          p,
 		signedUpAt:       now.Add(-time.Duration(ageDays)*24*time.Hour + time.Duration(fake.Number(0, 86_399))*time.Second),
-		favoriteCategory: fake.Pick(categories...),
+		favoriteCategory: fake.Pick(segment.Categories...),
 	}
 }
 
@@ -184,8 +185,6 @@ func pickPersona(fake *factory.Faker) persona {
 
 	return casual
 }
-
-var categories = []string{"elektronik", "moda", "ev-yasam", "kozmetik", "spor", "kitap"}
 
 var searchTerms = map[string][]string{
 	"elektronik": {"kulaklık", "akıllı saat", "şarj aleti", "laptop çantası"},
@@ -228,7 +227,7 @@ func session(fake *factory.Faker, customerID int64, p profile, at time.Time, car
 	b := behaviours[p.persona]
 	category := p.favoriteCategory
 	if fake.Boolean(40) {
-		category = fake.Pick(categories...)
+		category = fake.Pick(segment.Categories...)
 	}
 
 	events := []models.CustomerEvent{
