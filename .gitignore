@@ -7,3 +7,19 @@
 .env
 /storage/framework/air
 /storage/framework/air-queue
+# Gizli ve yerel dosyalar
+.env
+.env.*
+!.env.example
+dbhub.toml
+.claude/settings.local.json
+.claude/hooks/mask-terms.txt
+
+# ai-sessions: export sirasindaki yarim dosyalar
+ai-sessions/**/.raw.*
+ai-sessions/**/.txt.*
+
+# graphify: gelistirmede sadece GRAPH_REPORT.md commit edilir
+graphify-out/graph.json
+graphify-out/graph.html
+.DS_Store
