@@ -1,0 +1,191 @@
+package campaigns
+
+import (
+	"encoding/json"
+	"time"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/brand"
+	"app/campaigns"
+	"app/content"
+	"app/models"
+	"app/planning"
+	"app/segment"
+	"app/sms"
+)
+
+type campaignView struct {
+	ID              int64                 `json:"id"`
+	Name            string                `json:"name"`
+	Brief           string                `json:"brief"`
+	Status          models.CampaignStatus `json:"status"`
+	Stage           models.Stage          `json:"stage"`
+	ScheduledAt     *time.Time            `json:"scheduled_at"`
+	SendingStarted  bool                  `json:"sending_started"`
+	LastError       *string               `json:"last_error"`
+	PlanApproval    models.Approval       `json:"plan_approval"`
+	PlanVersion     int64                 `json:"plan_version"`
+	SegmentApproval models.Approval       `json:"segment_approval"`
+	SegmentStale    bool                  `json:"segment_stale"`
+	CanRetry        bool                  `json:"can_retry"`
+}
+
+type segmentView struct {
+	Definition string           `json:"definition"`
+	Preview    *segment.Preview `json:"preview"`
+}
+
+type contentView struct {
+	ID       int64                `json:"id"`
+	Part     campaigns.Part       `json:"part"`
+	Approval models.Approval      `json:"approval"`
+	Stale    bool                 `json:"stale"`
+	Version  int64                `json:"version"`
+	SMS      *content.SMS         `json:"sms,omitempty"`
+	Email    *content.EmailBlocks `json:"email,omitempty"`
+	HTML     *string              `json:"html,omitempty"`
+}
+
+type callView struct {
+	ID            int64                   `json:"id"`
+	Step          models.GenerationStep   `json:"step"`
+	PromptVersion string                  `json:"prompt_version"`
+	Model         string                  `json:"model"`
+	Attempt       int64                   `json:"attempt"`
+	Status        models.GenerationStatus `json:"status"`
+	CostUSD       string                  `json:"cost_usd"`
+	LatencyMS     *int64                  `json:"latency_ms"`
+	CreatedAt     time.Time               `json:"created_at"`
+}
+
+// review builds the review screen's props. It reads everything fresh, because the
+// page polls while Claude writes.
+func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
+	plan, hasPlan := campaigns.PlanOf(c)
+	var planProp *planning.Plan
+	var parts []campaigns.Part
+	if hasPlan {
+		planProp = &plan
+		parts = campaigns.ContentParts(plan)
+	}
+
+	segmentProp, audience, err := segmentOf(r, c)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := contentsOf(r, c, audience)
+	if err != nil {
+		return nil, err
+	}
+	missing, err := campaigns.Readiness(r, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	calls, err := callsOf(r, c)
+	if err != nil {
+		return nil, err
+	}
+
+	var open *campaigns.Round
+	if rounds := campaigns.RoundsOf(c); c.Stage == models.StageClarifying && len(rounds) > 0 {
+		open = &rounds[len(rounds)-1]
+	}
+
+	return inertia.Props{
+		"campaign": campaignView{
+			ID: c.ID, Name: c.Name, Brief: c.Brief, Status: c.Status, Stage: c.Stage, ScheduledAt: c.ScheduledAt,
+			SendingStarted: c.SendingStartedAt != nil, LastError: c.LastError,
+			PlanApproval: c.PlanApproval, PlanVersion: c.PlanVersion,
+			SegmentApproval: c.SegmentApproval, SegmentStale: c.SegmentStale,
+			CanRetry: c.Stage == models.StageFailed && c.WorkflowRunID != nil,
+		},
+		"plan":      planProp,
+		"questions": open,
+		"segment":   segmentProp,
+		"parts":     parts,
+		"contents":  contents,
+		"missing":   missing,
+		"calls":     calls,
+		"polling":   c.Stage == models.StageGenerating,
+	}, nil
+}
+
+func segmentOf(r *web.Request, c models.Campaign) (*segmentView, sms.Audience, error) {
+	if c.SegmentID == nil {
+		return nil, sms.Audience{}, nil
+	}
+	s, err := model.Find[models.Segment](r, *c.SegmentID)
+	if err != nil {
+		return nil, sms.Audience{}, err
+	}
+	encoded, err := json.MarshalIndent(s.Definition.V, "", "  ")
+	if err != nil {
+		return nil, sms.Audience{}, err
+	}
+	view := &segmentView{Definition: string(encoded)}
+
+	def, err := segment.Parse(encoded)
+	if err != nil {
+		return view, sms.Audience{}, nil
+	}
+	catalog, err := segment.Load(r)
+	if err != nil {
+		return nil, sms.Audience{}, err
+	}
+	if problems := segment.Validate(def, catalog); len(problems) > 0 {
+		return view, sms.Audience{}, nil
+	}
+	preview, err := segment.Run(r, catalog, def)
+	if err != nil {
+		return nil, sms.Audience{}, err
+	}
+	view.Preview = &preview
+	names, err := segment.FirstNames(r, catalog, def, models.SMS)
+
+	return view, sms.AudienceOf(names), err
+}
+
+func contentsOf(r *web.Request, c models.Campaign, audience sms.Audience) ([]contentView, error) {
+	stored, err := model.Query[models.CampaignContent]().WhereEq("campaign_id", c.ID).OrderBy("channel").OrderBy("variant").Get(r)
+	if err != nil {
+		return nil, err
+	}
+	b, err := brand.Load(r)
+	if err != nil {
+		return nil, err
+	}
+
+	views := make([]contentView, 0, len(stored))
+	for _, s := range stored {
+		view := contentView{ID: s.ID, Part: campaigns.PartOf(s), Approval: s.Approval, Stale: s.Stale, Version: s.Version}
+		if s.Channel == models.SMS && s.BodyText != nil {
+			view.SMS = new(content.MeasureSMS(*s.BodyText, b.SMSOptOut, audience))
+		}
+		if s.Channel == models.Email {
+			if blocks, err := content.BlocksOf(s); err == nil {
+				view.Email = &blocks
+			}
+			view.HTML = s.BodyHTML
+		}
+		views = append(views, view)
+	}
+
+	return views, nil
+}
+
+func callsOf(r *web.Request, c models.Campaign) ([]callView, error) {
+	generations, err := model.Query[models.AIGeneration]().WhereEq("campaign_id", c.ID).OrderByDesc("id").Limit(50).Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	calls := make([]callView, 0, len(generations))
+	for _, g := range generations {
+		calls = append(calls, callView{g.ID, g.Step, g.PromptVersion, g.Model, g.Attempt, g.Status, g.CostUSD.String(), g.LatencyMS, g.CreatedAt})
+	}
+
+	return calls, nil
+}

@@ -9,6 +9,16 @@ import (
 
 	"app/handlers/aisettings"
 	"app/handlers/brandsettings"
+	"app/handlers/campaignanswers"
+	"app/handlers/campaignapprovals"
+	"app/handlers/campaigncancellations"
+	"app/handlers/campaigncontents"
+	"app/handlers/campaignplans"
+	"app/handlers/campaignregenerations"
+	"app/handlers/campaignretries"
+	"app/handlers/campaigns"
+	"app/handlers/campaignschedules"
+	"app/handlers/campaignsegments"
 	"app/handlers/segmentdrafts"
 	"app/handlers/segmentlab"
 	"app/handlers/segmentpreviews"
@@ -17,11 +27,26 @@ import (
 	"app/handlers/themepreviews"
 	"app/handlers/themerestores"
 	"app/handlers/themes"
-	"app/handlers/welcome"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", welcome.Show)
+	route.Get("/", func(r *web.Request) *web.Response { return web.RedirectRoute("campaigns.index") })
+
+	route.Get("/campaigns", campaigns.Index).Name("campaigns.index")
+	route.Get("/campaigns/create", campaigns.Create).Name("campaigns.create")
+	route.Post("/campaigns", campaigns.Store).Name("campaigns.store")
+	route.Get("/campaigns/{campaign}", campaigns.Show).Name("campaigns.show")
+	route.Post("/campaigns/{campaign}/answers", campaignanswers.Store).Name("campaigns.answers.store")
+	route.Post("/campaigns/{campaign}/regenerations", campaignregenerations.Store).Name("campaigns.regenerations.store")
+	route.Post("/campaigns/{campaign}/approvals", campaignapprovals.Store).Name("campaigns.approvals.store")
+	route.Put("/campaigns/{campaign}/plan", campaignplans.Update).Name("campaigns.plan.update")
+	route.Put("/campaigns/{campaign}/segment", campaignsegments.Update).Name("campaigns.segment.update")
+	route.Put("/campaigns/{campaign}/contents/{content}", campaigncontents.Update).Name("campaigns.contents.update")
+	route.Post("/campaigns/{campaign}/schedule", campaignschedules.Store).Name("campaigns.schedule.store")
+	route.Put("/campaigns/{campaign}/schedule", campaignschedules.Update).Name("campaigns.schedule.update")
+	route.Delete("/campaigns/{campaign}/schedule", campaignschedules.Destroy).Name("campaigns.schedule.destroy")
+	route.Post("/campaigns/{campaign}/cancellation", campaigncancellations.Store).Name("campaigns.cancellation.store")
+	route.Post("/campaigns/{campaign}/retry", campaignretries.Store).Name("campaigns.retry.store")
 
 	route.Get("/segments/lab", segmentlab.Show).Name("segments.lab")
 	route.Post("/segments/lab/drafts", segmentdrafts.Store).Name("segments.lab.drafts.store")
