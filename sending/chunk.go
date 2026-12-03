@@ -62,8 +62,13 @@ type recipient struct {
 }
 
 type tally struct {
-	sent, failed, skipped int
+	sent, failed, skipped, retry int
 }
+
+// maxRetryStreak is how many messages in a row may fail for the moment before the
+// chunk stops: a few scattered failures are retried with the job, but a streak
+// means the provider is down and there is no point in going on now.
+const maxRetryStreak = 5
 
 func (j SendChunk) Handle(ctx context.Context) error {
 	started := time.Now()
@@ -90,20 +95,34 @@ func (j SendChunk) Handle(ctx context.Context) error {
 	defer func() {
 		slog.InfoContext(ctx, "send chunk finished",
 			"campaign_id", j.CampaignID, "messages", len(j.MessageIDs),
-			"sent", t.sent, "failed", t.failed, "skipped", t.skipped,
+			"sent", t.sent, "failed", t.failed, "skipped", t.skipped, "retry", t.retry,
 			"duration_ms", time.Since(started).Milliseconds())
 	}()
 
+	// A message the provider cannot take right now stays queued and the chunk goes
+	// on; the job then fails, so a retry sends only what is left.
+	var retry error
+	streak := 0
 	for _, r := range recipients {
 		if err := throttle(ctx, r.Channel, service.Limits.Of(r.Channel)); err != nil {
 			return err
 		}
-		if err := j.send(ctx, service, compose, r, &t); err != nil {
+		failed, err := j.send(ctx, service, compose, r, &t)
+		if err != nil {
 			return err
+		}
+		if failed == nil {
+			streak = 0
+			continue
+		}
+		t.retry++
+		retry = failed
+		if streak++; streak == maxRetryStreak {
+			return failed
 		}
 	}
 
-	return nil
+	return retry
 }
 
 // Failed gives up on the chunk's messages that are still queued once its retries
@@ -184,11 +203,11 @@ func throttle(ctx context.Context, ch models.Channel, perSecond int) error {
 }
 
 // send delivers one message under its row lock, so two workers never send it twice.
-// A permanent rejection fails only this message; a transient one is returned, so
-// the job is retried later.
-func (j SendChunk) send(ctx context.Context, service *delivery.Service, compose *composer, r recipient, t *tally) error {
-	var transient error
-	err := db.Transaction(ctx, func(ctx context.Context) error {
+// A permanent rejection fails the message. Any other failure to send leaves it
+// queued and is returned as failed, for the job to retry later; err is reserved for
+// the database.
+func (j SendChunk) send(ctx context.Context, service *delivery.Service, compose *composer, r recipient, t *tally) (failed, err error) {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		type state struct {
 			Status         models.MessageStatus
 			CampaignStatus models.CampaignStatus
@@ -214,7 +233,7 @@ func (j SendChunk) send(ctx context.Context, service *delivery.Service, compose 
 			return err
 		}
 		if sendErr != nil {
-			transient = sendErr
+			failed = sendErr
 			_, err := db.Exec(ctx, `update messages set error = ?, attempts = attempts + 1, updated_at = ? where id = ?`, sendErr.Error(), now, r.ID)
 			return err
 		}
@@ -226,10 +245,10 @@ func (j SendChunk) send(ctx context.Context, service *delivery.Service, compose 
 		return err
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	return transient
+	return failed, nil
 }
 
 func deliver(ctx context.Context, service *delivery.Service, compose *composer, r recipient) (string, error) {

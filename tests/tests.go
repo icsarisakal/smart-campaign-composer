@@ -28,6 +28,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"SEARCH_ENGINE":        "database",
 			"SESSION_DRIVER":       "memory",
 			"SMS_SENDER":           "log",
+			"WEBHOOK_SECRET":       "testing-webhook-secret",
 			"WORKFLOW_STORE":       "memory",
 		}),
 		laraveltest.RefreshDatabase,

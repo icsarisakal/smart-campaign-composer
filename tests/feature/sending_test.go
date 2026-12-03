@@ -217,10 +217,12 @@ func TestASendChunkFillsTheNameAndUnsubscribeLinkOfAnEmail(t *testing.T) {
 	if len(emails) != 1 {
 		t.Fatalf("sent %d e-mails, want 1", len(emails))
 	}
-	link := sending.UnsubscribeLink("https://shop.example.com/abonelik/iptal", messages[0].ID, "")
-	if !strings.Contains(emails[0].HTML, customer.FirstName+", kış bakımı zamanı") || !strings.Contains(emails[0].HTML, link) ||
-		strings.Contains(emails[0].HTML, "{{ad}}") || !strings.Contains(emails[0].Text, link) {
-		t.Errorf("e-mail is missing the name or the recipient's unsubscribe link %q", link)
+	link := sending.UnsubscribeLink("https://shop.example.com/abonelik/iptal", messages[0].ID, delivery.From(client.Context()).WebhookSecret)
+	if !strings.Contains(emails[0].HTML, customer.FirstName+", kış bakımı zamanı") || strings.Contains(emails[0].HTML, "{{ad}}") {
+		t.Errorf("the e-mail does not greet %s:\n%s", customer.FirstName, emails[0].HTML)
+	}
+	if !strings.Contains(emails[0].HTML, link) || !strings.Contains(emails[0].Text, link) {
+		t.Errorf("the e-mail does not carry the recipient's unsubscribe link %q:\n%s", link, emails[0].Text)
 	}
 }
 
@@ -240,20 +242,36 @@ func TestASendChunkFailsARejectedMessageAndGoesOn(t *testing.T) {
 	}
 }
 
-func TestASendChunkRetriesAProviderOutage(t *testing.T) {
+func TestASendChunkGoesOnPastAMessageTheProviderCannotTakeAndRetriesIt(t *testing.T) {
 	client := tests.New(t)
-	customer := smsCustomer(client, "Ankara", false)
+	busy := smsCustomer(client, "Ankara", false)
+	smsCustomer(client, "Ankara", false)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
-	providerFake(client).FailFor(*customer.Phone, &delivery.TransientError{Err: errors.New("503")})
+	providerFake(client).FailFor(*busy.Phone, &delivery.TransientError{Err: errors.New("503")})
 
 	client.Attempt(chunkOf(c, messages)).AssertFailed()
-	if got := message(t, client, messages[0].ID); got.Status != models.MessageQueued || got.Attempts != 1 {
-		t.Errorf("after the outage the message is %s with %d attempts", got.Status, got.Attempts)
+	client.AssertDatabaseHas("messages", db.Values{"customer_id": busy.ID, "status": "queued", "attempts": 1})
+	if n := providerFake(client).Sent(); n != 1 {
+		t.Errorf("sent %d in the first attempt, want the other message", n)
 	}
 
 	client.Attempt(chunkOf(c, messages)).AssertSucceeded()
-	if got := message(t, client, messages[0].ID); got.Status != models.MessageSent || got.Attempts != 2 {
-		t.Errorf("after the retry the message is %s with %d attempts", got.Status, got.Attempts)
+	client.AssertDatabaseHas("messages", db.Values{"customer_id": busy.ID, "status": "sent", "attempts": 2})
+}
+
+func TestASendChunkStopsWhenTheProviderKeepsFailing(t *testing.T) {
+	client := tests.New(t)
+	for range 7 {
+		customer := smsCustomer(client, "Ankara", false)
+		providerFake(client).FailFor(*customer.Phone, &delivery.TransientError{Err: errors.New("503")})
+	}
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+
+	client.Attempt(chunkOf(c, messages)).AssertFailed()
+
+	tried, err := model.Query[models.Message]().WhereEq("campaign_id", c.ID).WhereEq("attempts", 1).Count(client.Context())
+	if err != nil || tried != 5 {
+		t.Errorf("tried %d messages, %v; want the chunk to stop after 5 failures in a row", tried, err)
 	}
 }
 
