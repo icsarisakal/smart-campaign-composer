@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { EmailCard, SmsCard } from '../../components/campaign/ContentCards';
 import DeliveryPanel from '../../components/campaign/DeliveryPanel';
+import InsightCard from '../../components/campaign/InsightCard';
 import PlanCard from '../../components/campaign/PlanCard';
+import ResultsPanel from '../../components/campaign/ResultsPanel';
 import SchedulePanel from '../../components/campaign/SchedulePanel';
 import SegmentCard from '../../components/campaign/SegmentCard';
 import {
@@ -16,6 +18,7 @@ import {
     type Part,
     type Plan,
     type Question,
+    type Results,
     type SegmentView,
 } from '../../components/campaign/types';
 import AppLayout from '../../layouts/AppLayout';
@@ -30,6 +33,7 @@ interface Props {
     missing: string[] | null;
     calls: Call[];
     delivery: ChannelDelivery[] | null;
+    results: Results | null;
     polling: boolean;
 }
 
@@ -43,6 +47,7 @@ export default function Show({
     missing,
     calls,
     delivery,
+    results,
     polling,
 }: Props) {
     const { start, stop } = usePoll(2000, {}, { autoStart: false });
@@ -73,7 +78,11 @@ export default function Show({
                 <span className="rounded bg-stone-900 px-2 py-0.5 text-white">{stageLabels[campaign.stage]}</span>
                 {polling && (
                     <span className="animate-pulse text-stone-500">
-                        {campaign.stage === 'sending' ? 'Gönderiliyor…' : 'Claude yazıyor…'}
+                        {campaign.stage === 'sending'
+                            ? 'Gönderiliyor…'
+                            : campaign.stage === 'summarizing'
+                              ? 'Claude özetliyor…'
+                              : 'Claude yazıyor…'}
                     </span>
                 )}
                 <details>
@@ -97,7 +106,18 @@ export default function Show({
                 </div>
             )}
 
-            {delivery && <DeliveryPanel campaign={campaign} delivery={delivery} />}
+            {results ? (
+                <>
+                    <InsightCard
+                        campaign={campaign}
+                        insights={results.insights}
+                        windowEndsAt={results.window_ends_at}
+                    />
+                    <ResultsPanel results={results} />
+                </>
+            ) : (
+                delivery && <DeliveryPanel campaign={campaign} delivery={delivery} />
+            )}
 
             {questions && <Clarify campaignId={campaign.id} questions={questions.questions} />}
 

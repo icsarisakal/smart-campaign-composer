@@ -9,9 +9,11 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/analytics"
 	"app/brand"
 	"app/campaigns"
 	"app/content"
+	"app/insights"
 	"app/models"
 	"app/planning"
 	"app/segment"
@@ -93,6 +95,10 @@ func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
+	results, err := resultsOf(r, c)
+	if err != nil {
+		return nil, err
+	}
 
 	var open *campaigns.Round
 	if rounds := campaigns.RoundsOf(c); c.Stage == models.StageClarifying && len(rounds) > 0 {
@@ -115,6 +121,7 @@ func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
 		"missing":   missing,
 		"calls":     calls,
 		"delivery":  delivery,
+		"results":   results,
 		"polling":   c.Stage == models.StageGenerating || c.Stage == models.StageSending || c.Stage == models.StageSummarizing,
 	}, nil
 }
@@ -241,4 +248,50 @@ func deliveryOf(r *web.Request, c models.Campaign) ([]channelDelivery, error) {
 		where m.campaign_id = ?
 		group by m.channel
 		order by m.channel desc`, c.ID)
+}
+
+type insightView struct {
+	ID              int64                   `json:"id"`
+	Summary         string                  `json:"summary"`
+	Highlights      []string                `json:"highlights"`
+	Recommendations []models.Recommendation `json:"recommendations"`
+	Source          models.InsightSource    `json:"source"`
+	CreatedAt       time.Time               `json:"created_at"`
+}
+
+type resultsView struct {
+	Report       analytics.Report   `json:"report"`
+	Timeline     analytics.Timeline `json:"timeline"`
+	Insights     []insightView      `json:"insights"`
+	WindowEndsAt time.Time          `json:"window_ends_at"`
+}
+
+// resultsOf reports a sent campaign's results and its summaries, newest first.
+func resultsOf(r *web.Request, c models.Campaign) (*resultsView, error) {
+	if c.Status != models.Sent || c.SendingStartedAt == nil {
+		return nil, nil
+	}
+
+	report, err := analytics.CampaignReport(r, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	timeline, err := analytics.CampaignTimeline(r, c.ID, *c.SendingStartedAt)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := model.Query[models.CampaignInsight]().WhereEq("campaign_id", c.ID).OrderByDesc("id").Limit(10).Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	views := make([]insightView, 0, len(stored))
+	for _, i := range stored {
+		views = append(views, insightView{i.ID, i.Summary, i.Highlights.V, i.Recommendations.V, i.Source, i.CreatedAt})
+	}
+
+	return &resultsView{
+		Report: report, Timeline: timeline, Insights: views,
+		WindowEndsAt: c.SendingStartedAt.Add(insights.Window(r)),
+	}, nil
 }

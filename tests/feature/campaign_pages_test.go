@@ -271,3 +271,19 @@ func TestADraftCannotBeSummarised(t *testing.T) {
 
 	client.AssertDatabaseMissing("campaigns", db.Values{"id": c.ID, "stage": "summarizing"})
 }
+
+func TestTheReviewScreenShowsASentCampaignsResultsAndSummary(t *testing.T) {
+	client := tests.New(t)
+	c, run := sentRun(t, client)
+	fakeLLM(client).ReplyFor("summary", summaryReply())
+	run.Resume(workflows.SummarizeFor(c.ID), true).AssertCompleted()
+
+	client.Get(fmt.Sprintf("/campaigns/%d", c.ID)).
+		AssertOK().
+		AssertProp("campaign.stage", "sent").
+		AssertProp("results.report.total.sent", 1).
+		AssertProp("results.report.channels.0.channel", "sms").
+		AssertProp("results.insights.0.summary", summaryReply().Summary).
+		AssertProp("results.insights.0.recommendations.0.area", "audience").
+		AssertProp("polling", false)
+}

@@ -114,6 +114,77 @@ export const stageLabels: Record<Stage, string> = {
     cancelled: 'İptal',
 };
 
+export interface Rates {
+    delivery: number;
+    open: number | null;
+    click: number;
+    conversion: number;
+    unsubscribe: number;
+}
+
+export interface Funnel {
+    channel?: Channel;
+    variant?: 'A' | 'B';
+    messages: number;
+    sent: number;
+    delivered: number;
+    failed: number;
+    skipped: number;
+    opened: number;
+    clicked: number;
+    converted: number;
+    unsubscribed: number;
+    revenue: number;
+    rates: Rates;
+}
+
+export interface Comparison {
+    a: number;
+    b: number;
+    p_value: number;
+    significant: boolean;
+    winner: 'A' | 'B' | null;
+}
+
+export interface ABTest {
+    delivered_a: number;
+    delivered_b: number;
+    click: Comparison;
+    conversion: Comparison;
+    enough: boolean;
+}
+
+export interface TimelinePoint {
+    at: string;
+    delivered: number;
+    opened: number;
+    clicked: number;
+    converted: number;
+    revenue: number;
+}
+
+export interface Recommendation {
+    title: string;
+    detail: string;
+    area: 'audience' | 'content' | 'timing' | 'channel' | 'offer' | 'ab_test';
+}
+
+export interface Insight {
+    id: number;
+    summary: string;
+    highlights: string[];
+    recommendations: Recommendation[];
+    source: 'window' | 'manual';
+    created_at: string;
+}
+
+export interface Results {
+    report: { funnels: Funnel[]; channels: Funnel[]; total: Funnel; ab_test: ABTest | null };
+    timeline: { bucket_seconds: number; points: TimelinePoint[] };
+    insights: Insight[];
+    window_ends_at: string;
+}
+
 export interface ChannelDelivery {
     channel: Channel;
     total: number;
