@@ -27,6 +27,13 @@ type Service struct {
 	Defaults Settings
 }
 
+// Mocked reports whether calls go to the built-in mock instead of Claude, so the
+// interface can say so.
+func (s *Service) Mocked() bool {
+	_, ok := s.Client.(*Mock)
+	return ok
+}
+
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	return LoadSettings(ctx, s.Defaults)
 }

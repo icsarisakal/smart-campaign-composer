@@ -52,9 +52,10 @@ func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
 }
 
-// newLLM uses Claude when an API key is set, unless LLM_DRIVER=fake asks for the
-// scripted fake that tests use. The fake has no replies queued, so it fails every call.
-// LLM_MODEL and LLM_FALLBACK_MODEL ("none" turns it off) set the defaults that apply
+// newLLM uses Claude when an API key is set. Without a key, or with LLM_DRIVER=mock, it
+// uses the mock Claude that answers every prompt, so the flow runs without an API key.
+// LLM_DRIVER=fake asks for the scripted fake that tests use; it has no replies queued,
+// so it fails every call a test does not script. LLM_MODEL and LLM_FALLBACK_MODEL ("none" turns it off) set the defaults that apply
 // until the settings panel saves a choice.
 func newLLM(env *config.Env) *llm.Service {
 	defaults := llm.DefaultSettings
@@ -73,10 +74,15 @@ func newLLM(env *config.Env) *llm.Service {
 		defaults.Fallback = ""
 	}
 
-	var client llm.Client = llm.NewFake()
+	var client llm.Client
 	key := env.String("ANTHROPIC_API_KEY", "")
-	if env.String("LLM_DRIVER", "anthropic") != "fake" && key != "" {
+	switch driver := env.String("LLM_DRIVER", "anthropic"); {
+	case driver == "fake":
+		client = llm.NewFake()
+	case driver == "anthropic" && key != "":
 		client = llm.NewAnthropic(key, time.Duration(env.Int("LLM_TIMEOUT", 120))*time.Second)
+	default:
+		client = llm.NewMock()
 	}
 
 	return &llm.Service{Client: client, Defaults: defaults}
