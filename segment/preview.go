@@ -107,6 +107,22 @@ func Refresh(ctx context.Context, s *models.Segment) (Preview, error) {
 	return preview, err
 }
 
+// FirstNames returns the distinct first names of the customers reachable on ch, for
+// sizing personalised messages.
+func FirstNames(ctx context.Context, catalog Catalog, def Definition, ch models.Channel) ([]string, error) {
+	compiled, err := Compile(def, catalog, date.Now(ctx))
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(compiled.Channels, ch) {
+		return nil, nil
+	}
+
+	where := join([]Query{compiled.Where, compiled.Reachable(ch)}, " and ")
+
+	return db.Select[string](ctx, "select distinct s.first_name from v_customer_segment s where "+where.SQL, where.Args...)
+}
+
 func counts(ctx context.Context, c Compiled) (Preview, error) {
 	consentAny := anyOf(c, func(ch models.Channel) Query { return c.consent[ch] })
 	reachableAny := anyOf(c, c.Reachable)

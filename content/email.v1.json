@@ -1,0 +1,17 @@
+{
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["subject", "preheader", "headline", "paragraphs", "cta"],
+    "properties": {
+        "subject": { "type": "string" },
+        "preheader": { "type": "string" },
+        "headline": { "type": "string" },
+        "paragraphs": { "type": "array", "items": { "type": "string" } },
+        "cta": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "url"],
+            "properties": { "label": { "type": "string" }, "url": { "type": "string" } }
+        }
+    }
+}

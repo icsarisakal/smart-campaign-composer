@@ -1,0 +1,6 @@
+{
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["body_text"],
+    "properties": { "body_text": { "type": "string" } }
+}
