@@ -10,10 +10,12 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/workflow"
 	"go.laravel.com/workflowtest"
 
 	"app/campaigns"
+	"app/insights"
 	"app/models"
 	"app/planning"
 	"app/tests"
@@ -233,4 +235,39 @@ func istanbul(t *testing.T) *time.Location {
 	}
 
 	return location
+}
+
+func TestAskingForASummaryResumesTheWaitingRun(t *testing.T) {
+	client := tests.New(t)
+	c, _ := sentRun(t, client)
+	queued := queuetest.New(client)
+
+	client.Post(fmt.Sprintf("/campaigns/%d/summaries", c.ID), nil).AssertRedirect(fmt.Sprintf("/campaigns/%d", c.ID))
+
+	queued.AssertNotPushed[insights.SummarizeCampaign]()
+	if got := campaign(t, client, c.ID); got.Stage != models.StageSummarizing {
+		t.Errorf("stage = %s, want summarizing", got.Stage)
+	}
+}
+
+func TestAskingForAnotherSummaryQueuesAJob(t *testing.T) {
+	client := tests.New(t)
+	c, run := sentRun(t, client)
+	fakeLLM(client).ReplyFor("summary", summaryReply())
+	run.Resume(workflows.SummarizeFor(c.ID), true).AssertCompleted()
+	queued := queuetest.New(client)
+
+	client.Post(fmt.Sprintf("/campaigns/%d/summaries", c.ID), nil).AssertRedirect(fmt.Sprintf("/campaigns/%d", c.ID))
+
+	queued.AssertPushed(func(job queuetest.Job[insights.SummarizeCampaign]) bool { return job.Job.CampaignID == c.ID })
+}
+
+func TestADraftCannotBeSummarised(t *testing.T) {
+	client := tests.New(t)
+	c, _ := reviewedCampaign(t, client)
+
+	client.From(fmt.Sprintf("/campaigns/%d", c.ID)).Post(fmt.Sprintf("/campaigns/%d/summaries", c.ID), nil).
+		AssertRedirect(fmt.Sprintf("/campaigns/%d", c.ID))
+
+	client.AssertDatabaseMissing("campaigns", db.Values{"id": c.ID, "stage": "summarizing"})
 }

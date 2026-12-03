@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/workflowtest"
 
 	"app/campaigns"
+	"app/insights"
 	"app/llm"
 	"app/models"
 	"app/planning"
@@ -79,7 +80,8 @@ func reviewedCampaign(t *testing.T, client *laraveltest.Client) (models.Campaign
 // startLifecycle starts a campaign's run claiming its tokens, as the handler does.
 func startLifecycle(client *laraveltest.Client, id int64) *workflowtest.Run {
 	return workflowtest.Start(client, workflows.CampaignLifecycle{CampaignID: id},
-		workflowtest.ClaimToken(workflows.CommandsFor(id)), workflowtest.ClaimToken(sending.SentFor(id)))
+		workflowtest.ClaimToken(workflows.CommandsFor(id)), workflowtest.ClaimToken(sending.SentFor(id)),
+		workflowtest.ClaimToken(workflows.SummarizeFor(id)))
 }
 
 func approveParts(t *testing.T, client *laraveltest.Client, id int64, parts ...campaigns.Part) {
@@ -219,7 +221,7 @@ func TestAScheduledCampaignIsSentOnTime(t *testing.T) {
 	}
 	client.Travel(31 * time.Minute)
 	run.Advance().AssertStepRan("recipients.resolve").AssertStepRan("send.dispatch").
-		AssertStepRan("send.progress.0").AssertStepRan("send.complete").AssertCompleted()
+		AssertStepRan("send.progress.0").AssertStepRan("send.complete").AssertWaitingFor(workflows.SummarizeFor(c.ID))
 
 	got := campaign(t, client, c.ID)
 	if got.Status != models.Sent || got.Stage != models.StageSent || got.SentAt == nil || got.SendBatchID == nil {
@@ -240,7 +242,7 @@ func TestRescheduleMovesTheSendTime(t *testing.T) {
 	client.Travel(2 * time.Hour)
 	run.Advance().AssertWaitingFor(workflows.CommandsFor(c.ID))
 	client.Travel(2 * time.Hour)
-	run.Advance().AssertCompleted()
+	run.Advance().AssertStepRan("send.complete")
 }
 
 func TestRevertTakesTheCampaignBackToReview(t *testing.T) {
@@ -258,7 +260,7 @@ func TestRevertTakesTheCampaignBackToReview(t *testing.T) {
 	client.AssertDatabaseHas("campaign_contents", db.Values{"campaign_id": c.ID, "approval": "pending"})
 
 	scheduleIn(t, client, run, c.ID, 0)
-	run.AssertCompleted()
+	run.AssertStepRan("send.complete")
 }
 
 func TestRevertIsRefusedOnceSendingStarted(t *testing.T) {
@@ -311,4 +313,53 @@ func TestOutputThatKeepsBreakingTheRulesFailsTheCampaign(t *testing.T) {
 	if got.Stage != models.StageFailed || got.LastError == nil || got.Status != models.Draft {
 		t.Errorf("campaign = %s / %s, last error %v", got.Status, got.Stage, got.LastError)
 	}
+}
+
+// sentRun runs an SMS campaign through sending; it then waits for its summary.
+func sentRun(t *testing.T, client *laraveltest.Client) (models.Campaign, *workflowtest.Run) {
+	t.Helper()
+	c, run := reviewedCampaign(t, client)
+	scheduleIn(t, client, run, c.ID, 0)
+	run.AssertWaitingFor(workflows.SummarizeFor(c.ID))
+
+	return c, run
+}
+
+func TestTheResultsAreSummarisedWhenTheWindowEnds(t *testing.T) {
+	client := tests.New(t)
+	c, run := sentRun(t, client)
+	fakeLLM(client).ReplyFor("summary", summaryReply())
+
+	client.Travel(47 * time.Hour)
+	run.Advance().AssertWaitingFor(workflows.SummarizeFor(c.ID))
+	client.Travel(2 * time.Hour)
+	run.Advance().AssertStepRan("summary").AssertCompleted()
+
+	client.AssertDatabaseHas("campaign_insights", db.Values{"campaign_id": c.ID, "source": "window"})
+}
+
+func TestTheMarketerCanAskForTheSummarySooner(t *testing.T) {
+	client := tests.New(t)
+	c, run := sentRun(t, client)
+	fakeLLM(client).ReplyFor("summary", summaryReply())
+
+	run.Resume(workflows.SummarizeFor(c.ID), true).AssertStepRan("summary").AssertCompleted()
+
+	client.AssertDatabaseHas("campaign_insights", db.Values{"campaign_id": c.ID, "source": "manual"})
+}
+
+func TestAFailedSummaryIsShownAndTheRunFinishes(t *testing.T) {
+	client := tests.New(t)
+	c, run := sentRun(t, client)
+	for range llm.MaxAttempts {
+		fakeLLM(client).ReplyFor("summary", insights.Output{Summary: "Kısa"})
+	}
+
+	run.Resume(workflows.SummarizeFor(c.ID), true).AssertStepRan("summary.failed").AssertCompleted()
+
+	got := campaign(t, client, c.ID)
+	if got.Stage != models.StageSent || got.LastError == nil || got.Status != models.Sent {
+		t.Errorf("campaign = %s / %s, last error %v", got.Status, got.Stage, got.LastError)
+	}
+	client.AssertDatabaseCount("campaign_insights", 0)
 }

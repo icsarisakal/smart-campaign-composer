@@ -57,8 +57,8 @@ func (f *StoreCampaign) Rules() validation.Rules {
 }
 
 // Store saves the draft and starts its workflow. The run claims its tokens at once:
-// review commands sent while Claude is still writing are kept, and so is the send
-// batch's wake-up if the batch finishes before the run waits for it.
+// review commands sent while Claude is still writing are kept, and so are the send
+// batch's wake-up and an early summary request that arrive before the run waits.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreCampaign]()
 	if err != nil {
@@ -72,6 +72,7 @@ func Store(r *web.Request) *web.Response {
 
 	started, err := workflow.ClaimToken(workflows.CommandsFor(c.ID)).
 		ClaimToken(sending.SentFor(c.ID)).
+		ClaimToken(workflows.SummarizeFor(c.ID)).
 		Attribute("campaign", fmt.Sprint(c.ID)).
 		StartOnce(r, fmt.Sprintf("campaigns.%d", c.ID), workflows.CampaignLifecycle{CampaignID: c.ID})
 	if err != nil {

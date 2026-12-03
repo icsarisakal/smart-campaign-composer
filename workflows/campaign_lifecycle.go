@@ -9,16 +9,19 @@ import (
 	"go.laravel.com/workflow"
 
 	"app/campaigns"
+	"app/insights"
 	"app/llm"
 	"app/models"
 	"app/planning"
 	"app/sending"
 )
 
-// CampaignLifecycle is one campaign from brief to sent (design.md §7): generate the
-// plan (asking the marketer when the brief is unclear), the segment and the content;
-// take review commands until the campaign is approved; wait for its time while it
-// can still be rescheduled or reverted to draft; then send it.
+// CampaignLifecycle is one campaign from brief to its results (design.md §7):
+// generate the plan (asking the marketer when the brief is unclear), the segment and
+// the content; take review commands until the campaign is approved; wait for its
+// time while it can still be rescheduled or reverted to draft; send it; and have
+// Claude summarise the results once the measurement window ends or the marketer
+// asks.
 type CampaignLifecycle struct {
 	CampaignID int64 `json:"campaign_id"`
 }
@@ -47,6 +50,13 @@ type Command struct {
 // starts, so commands sent while Claude is still writing wait their turn.
 func CommandsFor(campaignID int64) workflow.Token[Command] {
 	return workflow.Token[Command](fmt.Sprintf("campaigns.%d.commands", campaignID))
+}
+
+// SummarizeFor asks for the campaign's summary before its window ends. The run
+// claims it when it starts, so a request sent while the campaign is still going out
+// is kept.
+func SummarizeFor(campaignID int64) workflow.Token[bool] {
+	return workflow.Token[bool](fmt.Sprintf("campaigns.%d.summarize", campaignID))
 }
 
 // AnswersFor resumes the run once the marketer has answered round's questions.
@@ -251,7 +261,47 @@ func (c CampaignLifecycle) send(run *workflow.Run) error {
 		}
 	}
 
-	return run.Do("send.complete", c.call(sending.Complete))
+	if err := run.Do("send.complete", c.call(sending.Complete)); err != nil {
+		return err
+	}
+
+	return c.summarize(run)
+}
+
+// summarize waits until the measurement window ends, or until the marketer asks
+// sooner, and has Claude write the summary. A summary that fails is shown on the
+// campaign; the marketer can ask again, which no longer goes through this run.
+func (c CampaignLifecycle) summarize(run *workflow.Run) error {
+	remainingMS, err := run.Step("summary.window", func(ctx context.Context) (int64, error) {
+		remaining, err := insights.Remaining(ctx, c.CampaignID)
+		return remaining.Milliseconds(), err
+	})
+	if err != nil {
+		return err
+	}
+
+	source := models.FromWindow
+	if remainingMS > 0 {
+		_, asked, err := run.Inbox(SummarizeFor(c.CampaignID)).NextWithin(time.Duration(remainingMS) * time.Millisecond)
+		if err != nil {
+			return err
+		}
+		if asked {
+			source = models.FromUser
+		}
+	}
+
+	err = run.Do("summary", func(ctx context.Context) error {
+		_, err := insights.Summarize(ctx, c.CampaignID, source)
+		return stepError(err)
+	}, generation...)
+	if failed, ok := errors.AsType[*workflow.StepFailedError](err); ok {
+		return run.Do("summary.failed", func(ctx context.Context) error {
+			return insights.RecordFailure(ctx, c.CampaignID, failed)
+		})
+	}
+
+	return err
 }
 
 func regenerate(ctx context.Context, campaignID int64, command Command) error {

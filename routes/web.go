@@ -19,6 +19,7 @@ import (
 	"app/handlers/campaigns"
 	"app/handlers/campaignschedules"
 	"app/handlers/campaignsegments"
+	"app/handlers/campaignsummaries"
 	"app/handlers/segmentdrafts"
 	"app/handlers/segmentlab"
 	"app/handlers/segmentpreviews"
@@ -47,6 +48,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Delete("/campaigns/{campaign}/schedule", campaignschedules.Destroy).Name("campaigns.schedule.destroy")
 	route.Post("/campaigns/{campaign}/cancellation", campaigncancellations.Store).Name("campaigns.cancellation.store")
 	route.Post("/campaigns/{campaign}/retry", campaignretries.Store).Name("campaigns.retry.store")
+	route.Post("/campaigns/{campaign}/summaries", campaignsummaries.Store).Name("campaigns.summaries.store")
 
 	route.Get("/segments/lab", segmentlab.Show).Name("segments.lab")
 	route.Post("/segments/lab/drafts", segmentdrafts.Store).Name("segments.lab.drafts.store")

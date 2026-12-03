@@ -363,7 +363,7 @@ func TestACampaignWithEveryMessageFailedIsStillSent(t *testing.T) {
 	providerFake(client).FailFor(*customer.Phone, &delivery.PermanentError{Reason: "invalid phone number"})
 
 	client.Travel(2 * time.Hour)
-	run.Advance().AssertCompleted()
+	run.Advance().AssertStepRan("send.complete")
 
 	if got := campaign(t, client, c.ID); got.Status != models.Sent {
 		t.Errorf("status = %s, want sent", got.Status)

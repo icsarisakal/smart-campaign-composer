@@ -115,7 +115,7 @@ func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
 		"missing":   missing,
 		"calls":     calls,
 		"delivery":  delivery,
-		"polling":   c.Stage == models.StageGenerating || c.Stage == models.StageSending,
+		"polling":   c.Stage == models.StageGenerating || c.Stage == models.StageSending || c.Stage == models.StageSummarizing,
 	}, nil
 }
 
