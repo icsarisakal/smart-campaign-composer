@@ -10,6 +10,7 @@ import (
 
 	"app/delivery"
 	"app/llm"
+	"app/models"
 )
 
 type Services struct {
@@ -84,6 +85,13 @@ func newDelivery(env *config.Env) *delivery.Service {
 	mock := &delivery.Mock{
 		PermanentErrorRate: env.Value("MOCK_PERMANENT_ERROR_RATE", 0.01, parseRate),
 		TransientErrorRate: env.Value("MOCK_TRANSIENT_ERROR_RATE", 0.002, parseRate),
+		WebhookURL:         env.String("MOCK_WEBHOOK_URL", "http://127.0.0.1:8000"),
+	}
+	if env.Bool("MOCK_EVENTS", true) {
+		mock.Events = map[models.Channel]delivery.EventRates{
+			models.SMS:   env.Value("MOCK_SMS_EVENTS", delivery.DefaultSMSRates, eventRates(delivery.DefaultSMSRates)),
+			models.Email: env.Value("MOCK_EMAIL_EVENTS", delivery.DefaultEmailRates, eventRates(delivery.DefaultEmailRates)),
+		}
 	}
 	service.SMS, service.Email = mock, mock
 
@@ -92,4 +100,10 @@ func newDelivery(env *config.Env) *delivery.Service {
 
 func parseRate(value string) (float64, error) {
 	return strconv.ParseFloat(value, 64)
+}
+
+func eventRates(defaults delivery.EventRates) func(string) (delivery.EventRates, error) {
+	return func(value string) (delivery.EventRates, error) {
+		return delivery.ParseRates(value, defaults)
+	}
 }

@@ -8,18 +8,27 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"sync"
+	"time"
+
+	"go.laravel.com/queue"
 
 	"app/models"
 )
 
 // Mock is the provider used outside tests: it accepts messages without sending
 // them, rejects a small share as a real provider would, and remembers each
-// idempotency key so a retried send returns the first message's ID.
+// idempotency key so a retried send returns the first message's ID. With Events
+// set, it reports what happens to each message through the application's
+// webhooks, as a real provider would.
 type Mock struct {
 	// PermanentErrorRate is the share of messages rejected for good (0–1).
 	PermanentErrorRate float64
 	// TransientErrorRate is the share of sends that fail for the moment (0–1).
 	TransientErrorRate float64
+	// Events are the event rates per channel; nil reports no events.
+	Events map[models.Channel]EventRates
+	// WebhookURL is the application's base URL as the worker reaches it.
+	WebhookURL string
 
 	sent sync.Map
 }
@@ -46,6 +55,14 @@ func (m *Mock) send(ctx context.Context, ch models.Channel, key string) (string,
 	}
 
 	id := fmt.Sprintf("mock-%s-%s", ch, digest(key)[:24])
+	if rates, ok := m.Events[ch]; ok {
+		events := plan(ch, rates, rand.Float64)
+		_, err := queue.Delay(time.Duration(events[0].AfterMS)*time.Millisecond).
+			Dispatch(ctx, SimulateEvents{Channel: ch, ProviderMessageID: id, WebhookURL: m.WebhookURL, Events: events})
+		if err != nil {
+			return "", &TransientError{Err: err}
+		}
+	}
 	m.sent.Store(key, id)
 
 	return id, nil

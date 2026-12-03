@@ -15,6 +15,7 @@ x-app: &app
     LOG_FORMAT: json
     LOG_CHANNEL: stderr
     OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+    MOCK_WEBHOOK_URL: http://app:8000
     OTEL_RESOURCE_ATTRIBUTES: service.namespace=smart-campaign-composer,deployment.environment.name=local
   depends_on: &app-deps
     postgres:

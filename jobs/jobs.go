@@ -1,8 +1,12 @@
 package jobs
 
-import "app/sending"
+import (
+	"app/delivery"
+	"app/sending"
+)
 
 var All = []any{
 	RefreshCustomerMetrics{},
 	sending.SendChunk{},
+	delivery.SimulateEvents{},
 }
