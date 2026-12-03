@@ -28,3 +28,10 @@ graphify-out/graph.html
 # .claude/skills script'lerinin Python bytecode'u
 __pycache__/
 *.pyc
+
+# Editör yardımcıları ve temiz kurulum denemelerinin geçici kopyaları
+.groupedtimelineinclude
+/.tmp/
+# Ekran görüntüsü script'lerinin konteynerde kurduğu paketler
+evidence/**/node_modules/
+evidence/**/package*.json
