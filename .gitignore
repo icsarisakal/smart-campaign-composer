@@ -7,6 +7,7 @@
 .env
 /storage/framework/air
 /storage/framework/air-queue
+/storage/framework/air-scheduler
 # Gizli ve yerel dosyalar
 .env
 .env.*

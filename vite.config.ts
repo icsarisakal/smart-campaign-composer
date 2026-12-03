@@ -14,7 +14,8 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        ignorePatterns: ['**/*.md', 'resources/views/**', '.claude/**', 'ai-sessions/**', 'graphify-out/**'],
+        overrides: [{ files: ['*.yaml', '*.yml'], options: { tabWidth: 2 } }],
     },
     plugins: lazyPlugins(() => [
         laravel({
@@ -28,7 +29,8 @@ export default defineConfig({
         wgslVitePlugin(),
     ]),
     server: {
-        host: 'localhost',
+        host: process.env.VITE_HOST ?? 'localhost',
+        hmr: { host: 'localhost' },
         watch: { ignored: ['**/storage/**'] },
     },
 });
