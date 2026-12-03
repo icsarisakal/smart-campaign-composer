@@ -1,0 +1,376 @@
+docker run --rm -i --network smart-campaign-composer_default -v "<repo>/loadtest/k6:/scripts:ro" -v "<repo>/storage/app/private/loadtest:/data:ro" -e K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write -e 'K6_PROMETHEUS_RW_TREND_STATS=p(50),p(95),p(99),max' grafana/k6:2.4.0 run --no-usage-report -o experimental-prometheus-rw --tag testid=reads -e CAMPAIGN_ID=2 -e VUS=20 /scripts/reads.js
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+time="2026-12-03T21:11:51Z" level=warning msg="experimental-prometheus-rw output has been deprecated and is planned for removal in k6 v3. We recommend using opentelemetry for all your metrics output."
+
+     execution: local
+        script: /scripts/reads.js
+        output: Prometheus remote write (http://prometheus:9090/api/v1/write)
+
+     scenarios: (100.00%) 3 scenarios, 45 max VUs, 1m30s max duration (incl. graceful stop):
+              * campaign: 20 looping VUs for 1m0s (exec: campaign, gracefulStop: 30s)
+              * dashboard: 20 looping VUs for 1m0s (exec: dashboard, gracefulStop: 30s)
+              * segments: 5 looping VUs for 1m0s (exec: segments, gracefulStop: 30s)
+
+
+running (0m01.0s), 45/45 VUs, 0 complete and 0 interrupted iterations
+campaign    [   2% ] 20 VUs  0m01.0s/1m0s
+dashboard   [   2% ] 20 VUs  0m01.0s/1m0s
+segments    [   2% ] 5 VUs   0m01.0s/1m0s
+
+running (0m02.0s), 45/45 VUs, 8 complete and 0 interrupted iterations
+campaign    [   3% ] 20 VUs  0m02.0s/1m0s
+dashboard   [   3% ] 20 VUs  0m02.0s/1m0s
+segments    [   3% ] 5 VUs   0m02.0s/1m0s
+
+running (0m03.0s), 45/45 VUs, 45 complete and 0 interrupted iterations
+campaign    [   5% ] 20 VUs  0m03.0s/1m0s
+dashboard   [   5% ] 20 VUs  0m03.0s/1m0s
+segments    [   5% ] 5 VUs   0m03.0s/1m0s
+
+running (0m04.0s), 45/45 VUs, 62 complete and 0 interrupted iterations
+campaign    [   7% ] 20 VUs  0m04.0s/1m0s
+dashboard   [   7% ] 20 VUs  0m04.0s/1m0s
+segments    [   7% ] 5 VUs   0m04.0s/1m0s
+
+running (0m05.0s), 45/45 VUs, 102 complete and 0 interrupted iterations
+campaign    [   8% ] 20 VUs  0m05.0s/1m0s
+dashboard   [   8% ] 20 VUs  0m05.0s/1m0s
+segments    [   8% ] 5 VUs   0m05.0s/1m0s
+
+running (0m06.0s), 45/45 VUs, 125 complete and 0 interrupted iterations
+campaign    [  10% ] 20 VUs  0m06.0s/1m0s
+dashboard   [  10% ] 20 VUs  0m06.0s/1m0s
+segments    [  10% ] 5 VUs   0m06.0s/1m0s
+
+running (0m07.0s), 45/45 VUs, 159 complete and 0 interrupted iterations
+campaign    [  12% ] 20 VUs  0m07.0s/1m0s
+dashboard   [  12% ] 20 VUs  0m07.0s/1m0s
+segments    [  12% ] 5 VUs   0m07.0s/1m0s
+
+running (0m08.0s), 45/45 VUs, 201 complete and 0 interrupted iterations
+campaign    [  13% ] 20 VUs  0m08.0s/1m0s
+dashboard   [  13% ] 20 VUs  0m08.0s/1m0s
+segments    [  13% ] 5 VUs   0m08.0s/1m0s
+
+running (0m09.0s), 45/45 VUs, 238 complete and 0 interrupted iterations
+campaign    [  15% ] 20 VUs  0m09.0s/1m0s
+dashboard   [  15% ] 20 VUs  0m09.0s/1m0s
+segments    [  15% ] 5 VUs   0m09.0s/1m0s
+
+running (0m10.0s), 45/45 VUs, 264 complete and 0 interrupted iterations
+campaign    [  17% ] 20 VUs  0m10.0s/1m0s
+dashboard   [  17% ] 20 VUs  0m10.0s/1m0s
+segments    [  17% ] 5 VUs   0m10.0s/1m0s
+
+running (0m11.0s), 45/45 VUs, 302 complete and 0 interrupted iterations
+campaign    [  18% ] 20 VUs  0m11.0s/1m0s
+dashboard   [  18% ] 20 VUs  0m11.0s/1m0s
+segments    [  18% ] 5 VUs   0m11.0s/1m0s
+
+running (0m12.0s), 45/45 VUs, 345 complete and 0 interrupted iterations
+campaign    [  20% ] 20 VUs  0m12.0s/1m0s
+dashboard   [  20% ] 20 VUs  0m12.0s/1m0s
+segments    [  20% ] 5 VUs   0m12.0s/1m0s
+
+running (0m13.0s), 45/45 VUs, 364 complete and 0 interrupted iterations
+campaign    [  22% ] 20 VUs  0m13.0s/1m0s
+dashboard   [  22% ] 20 VUs  0m13.0s/1m0s
+segments    [  22% ] 5 VUs   0m13.0s/1m0s
+
+running (0m14.0s), 45/45 VUs, 402 complete and 0 interrupted iterations
+campaign    [  23% ] 20 VUs  0m14.0s/1m0s
+dashboard   [  23% ] 20 VUs  0m14.0s/1m0s
+segments    [  23% ] 5 VUs   0m14.0s/1m0s
+
+running (0m15.0s), 45/45 VUs, 446 complete and 0 interrupted iterations
+campaign    [  25% ] 20 VUs  0m15.0s/1m0s
+dashboard   [  25% ] 20 VUs  0m15.0s/1m0s
+segments    [  25% ] 5 VUs   0m15.0s/1m0s
+
+running (0m16.0s), 45/45 VUs, 463 complete and 0 interrupted iterations
+campaign    [  27% ] 20 VUs  0m16.0s/1m0s
+dashboard   [  27% ] 20 VUs  0m16.0s/1m0s
+segments    [  27% ] 5 VUs   0m16.0s/1m0s
+
+running (0m17.0s), 45/45 VUs, 503 complete and 0 interrupted iterations
+campaign    [  28% ] 20 VUs  0m17.0s/1m0s
+dashboard   [  28% ] 20 VUs  0m17.0s/1m0s
+segments    [  28% ] 5 VUs   0m17.0s/1m0s
+
+running (0m18.0s), 45/45 VUs, 540 complete and 0 interrupted iterations
+campaign    [  30% ] 20 VUs  0m18.0s/1m0s
+dashboard   [  30% ] 20 VUs  0m18.0s/1m0s
+segments    [  30% ] 5 VUs   0m18.0s/1m0s
+
+running (0m19.0s), 45/45 VUs, 572 complete and 0 interrupted iterations
+campaign    [  32% ] 20 VUs  0m19.0s/1m0s
+dashboard   [  32% ] 20 VUs  0m19.0s/1m0s
+segments    [  32% ] 5 VUs   0m19.0s/1m0s
+
+running (0m20.0s), 45/45 VUs, 603 complete and 0 interrupted iterations
+campaign    [  33% ] 20 VUs  0m20.0s/1m0s
+dashboard   [  33% ] 20 VUs  0m20.0s/1m0s
+segments    [  33% ] 5 VUs   0m20.0s/1m0s
+
+running (0m21.0s), 45/45 VUs, 645 complete and 0 interrupted iterations
+campaign    [  35% ] 20 VUs  0m21.0s/1m0s
+dashboard   [  35% ] 20 VUs  0m21.0s/1m0s
+segments    [  35% ] 5 VUs   0m21.0s/1m0s
+
+running (0m22.0s), 45/45 VUs, 683 complete and 0 interrupted iterations
+campaign    [  37% ] 20 VUs  0m22.0s/1m0s
+dashboard   [  37% ] 20 VUs  0m22.0s/1m0s
+segments    [  37% ] 5 VUs   0m22.0s/1m0s
+
+running (0m23.0s), 45/45 VUs, 703 complete and 0 interrupted iterations
+campaign    [  38% ] 20 VUs  0m23.0s/1m0s
+dashboard   [  38% ] 20 VUs  0m23.0s/1m0s
+segments    [  38% ] 5 VUs   0m23.0s/1m0s
+
+running (0m24.0s), 45/45 VUs, 742 complete and 0 interrupted iterations
+campaign    [  40% ] 20 VUs  0m24.0s/1m0s
+dashboard   [  40% ] 20 VUs  0m24.0s/1m0s
+segments    [  40% ] 5 VUs   0m24.0s/1m0s
+
+running (0m25.0s), 45/45 VUs, 786 complete and 0 interrupted iterations
+campaign    [  42% ] 20 VUs  0m25.0s/1m0s
+dashboard   [  42% ] 20 VUs  0m25.0s/1m0s
+segments    [  42% ] 5 VUs   0m25.0s/1m0s
+
+running (0m26.0s), 45/45 VUs, 800 complete and 0 interrupted iterations
+campaign    [  43% ] 20 VUs  0m26.0s/1m0s
+dashboard   [  43% ] 20 VUs  0m26.0s/1m0s
+segments    [  43% ] 5 VUs   0m26.0s/1m0s
+
+running (0m27.0s), 45/45 VUs, 838 complete and 0 interrupted iterations
+campaign    [  45% ] 20 VUs  0m27.0s/1m0s
+dashboard   [  45% ] 20 VUs  0m27.0s/1m0s
+segments    [  45% ] 5 VUs   0m27.0s/1m0s
+
+running (0m28.0s), 45/45 VUs, 882 complete and 0 interrupted iterations
+campaign    [  47% ] 20 VUs  0m28.0s/1m0s
+dashboard   [  47% ] 20 VUs  0m28.0s/1m0s
+segments    [  47% ] 5 VUs   0m28.0s/1m0s
+
+running (0m29.0s), 45/45 VUs, 896 complete and 0 interrupted iterations
+campaign    [  48% ] 20 VUs  0m29.0s/1m0s
+dashboard   [  48% ] 20 VUs  0m29.0s/1m0s
+segments    [  48% ] 5 VUs   0m29.0s/1m0s
+
+running (0m30.0s), 45/45 VUs, 940 complete and 0 interrupted iterations
+campaign    [  50% ] 20 VUs  0m30.0s/1m0s
+dashboard   [  50% ] 20 VUs  0m30.0s/1m0s
+segments    [  50% ] 5 VUs   0m30.0s/1m0s
+
+running (0m31.0s), 45/45 VUs, 978 complete and 0 interrupted iterations
+campaign    [  52% ] 20 VUs  0m31.0s/1m0s
+dashboard   [  52% ] 20 VUs  0m31.0s/1m0s
+segments    [  52% ] 5 VUs   0m31.0s/1m0s
+
+running (0m32.0s), 45/45 VUs, 999 complete and 0 interrupted iterations
+campaign    [  53% ] 20 VUs  0m32.0s/1m0s
+dashboard   [  53% ] 20 VUs  0m32.0s/1m0s
+segments    [  53% ] 5 VUs   0m32.0s/1m0s
+
+running (0m33.0s), 45/45 VUs, 1037 complete and 0 interrupted iterations
+campaign    [  55% ] 20 VUs  0m33.0s/1m0s
+dashboard   [  55% ] 20 VUs  0m33.0s/1m0s
+segments    [  55% ] 5 VUs   0m33.0s/1m0s
+
+running (0m34.0s), 45/45 VUs, 1079 complete and 0 interrupted iterations
+campaign    [  57% ] 20 VUs  0m34.0s/1m0s
+dashboard   [  57% ] 20 VUs  0m34.0s/1m0s
+segments    [  57% ] 5 VUs   0m34.0s/1m0s
+
+running (0m35.0s), 45/45 VUs, 1099 complete and 0 interrupted iterations
+campaign    [  58% ] 20 VUs  0m35.0s/1m0s
+dashboard   [  58% ] 20 VUs  0m35.0s/1m0s
+segments    [  58% ] 5 VUs   0m35.0s/1m0s
+
+running (0m36.0s), 45/45 VUs, 1139 complete and 0 interrupted iterations
+campaign    [  60% ] 20 VUs  0m36.0s/1m0s
+dashboard   [  60% ] 20 VUs  0m36.0s/1m0s
+segments    [  60% ] 5 VUs   0m36.0s/1m0s
+
+running (0m37.0s), 45/45 VUs, 1178 complete and 0 interrupted iterations
+campaign    [  62% ] 20 VUs  0m37.0s/1m0s
+dashboard   [  62% ] 20 VUs  0m37.0s/1m0s
+segments    [  62% ] 5 VUs   0m37.0s/1m0s
+
+running (0m38.0s), 45/45 VUs, 1202 complete and 0 interrupted iterations
+campaign    [  63% ] 20 VUs  0m38.0s/1m0s
+dashboard   [  63% ] 20 VUs  0m38.0s/1m0s
+segments    [  63% ] 5 VUs   0m38.0s/1m0s
+
+running (0m39.0s), 45/45 VUs, 1238 complete and 0 interrupted iterations
+campaign    [  65% ] 20 VUs  0m39.0s/1m0s
+dashboard   [  65% ] 20 VUs  0m39.0s/1m0s
+segments    [  65% ] 5 VUs   0m39.0s/1m0s
+
+running (0m40.0s), 45/45 VUs, 1279 complete and 0 interrupted iterations
+campaign    [  67% ] 20 VUs  0m40.0s/1m0s
+dashboard   [  67% ] 20 VUs  0m40.0s/1m0s
+segments    [  67% ] 5 VUs   0m40.0s/1m0s
+
+running (0m41.0s), 45/45 VUs, 1318 complete and 0 interrupted iterations
+campaign    [  68% ] 20 VUs  0m41.0s/1m0s
+dashboard   [  68% ] 20 VUs  0m41.0s/1m0s
+segments    [  68% ] 5 VUs   0m41.0s/1m0s
+
+running (0m42.0s), 45/45 VUs, 1344 complete and 0 interrupted iterations
+campaign    [  70% ] 20 VUs  0m42.0s/1m0s
+dashboard   [  70% ] 20 VUs  0m42.0s/1m0s
+segments    [  70% ] 5 VUs   0m42.0s/1m0s
+
+running (0m43.0s), 45/45 VUs, 1383 complete and 0 interrupted iterations
+campaign    [  72% ] 20 VUs  0m43.0s/1m0s
+dashboard   [  72% ] 20 VUs  0m43.0s/1m0s
+segments    [  72% ] 5 VUs   0m43.0s/1m0s
+
+running (0m44.0s), 45/45 VUs, 1421 complete and 0 interrupted iterations
+campaign    [  73% ] 20 VUs  0m44.0s/1m0s
+dashboard   [  73% ] 20 VUs  0m44.0s/1m0s
+segments    [  73% ] 5 VUs   0m44.0s/1m0s
+
+running (0m45.0s), 45/45 VUs, 1460 complete and 0 interrupted iterations
+campaign    [  75% ] 20 VUs  0m45.0s/1m0s
+dashboard   [  75% ] 20 VUs  0m45.0s/1m0s
+segments    [  75% ] 5 VUs   0m45.0s/1m0s
+
+running (0m46.0s), 45/45 VUs, 1489 complete and 0 interrupted iterations
+campaign    [  77% ] 20 VUs  0m46.0s/1m0s
+dashboard   [  77% ] 20 VUs  0m46.0s/1m0s
+segments    [  77% ] 5 VUs   0m46.0s/1m0s
+
+running (0m47.0s), 45/45 VUs, 1526 complete and 0 interrupted iterations
+campaign    [  78% ] 20 VUs  0m47.0s/1m0s
+dashboard   [  78% ] 20 VUs  0m47.0s/1m0s
+segments    [  78% ] 5 VUs   0m47.0s/1m0s
+
+running (0m48.0s), 45/45 VUs, 1565 complete and 0 interrupted iterations
+campaign    [  80% ] 20 VUs  0m48.0s/1m0s
+dashboard   [  80% ] 20 VUs  0m48.0s/1m0s
+segments    [  80% ] 5 VUs   0m48.0s/1m0s
+
+running (0m49.0s), 45/45 VUs, 1605 complete and 0 interrupted iterations
+campaign    [  82% ] 20 VUs  0m49.0s/1m0s
+dashboard   [  82% ] 20 VUs  0m49.0s/1m0s
+segments    [  82% ] 5 VUs   0m49.0s/1m0s
+
+running (0m50.0s), 45/45 VUs, 1631 complete and 0 interrupted iterations
+campaign    [  83% ] 20 VUs  0m50.0s/1m0s
+dashboard   [  83% ] 20 VUs  0m50.0s/1m0s
+segments    [  83% ] 5 VUs   0m50.0s/1m0s
+
+running (0m51.0s), 45/45 VUs, 1674 complete and 0 interrupted iterations
+campaign    [  85% ] 20 VUs  0m51.0s/1m0s
+dashboard   [  85% ] 20 VUs  0m51.0s/1m0s
+segments    [  85% ] 5 VUs   0m51.0s/1m0s
+
+running (0m52.0s), 45/45 VUs, 1707 complete and 0 interrupted iterations
+campaign    [  87% ] 20 VUs  0m52.0s/1m0s
+dashboard   [  87% ] 20 VUs  0m52.0s/1m0s
+segments    [  87% ] 5 VUs   0m52.0s/1m0s
+
+running (0m53.0s), 45/45 VUs, 1750 complete and 0 interrupted iterations
+campaign    [  88% ] 20 VUs  0m53.0s/1m0s
+dashboard   [  88% ] 20 VUs  0m53.0s/1m0s
+segments    [  88% ] 5 VUs   0m53.0s/1m0s
+
+running (0m54.0s), 45/45 VUs, 1790 complete and 0 interrupted iterations
+campaign    [  90% ] 20 VUs  0m54.0s/1m0s
+dashboard   [  90% ] 20 VUs  0m54.0s/1m0s
+segments    [  90% ] 5 VUs   0m54.0s/1m0s
+
+running (0m55.0s), 45/45 VUs, 1822 complete and 0 interrupted iterations
+campaign    [  92% ] 20 VUs  0m55.0s/1m0s
+dashboard   [  92% ] 20 VUs  0m55.0s/1m0s
+segments    [  92% ] 5 VUs   0m55.0s/1m0s
+
+running (0m56.0s), 45/45 VUs, 1859 complete and 0 interrupted iterations
+campaign    [  93% ] 20 VUs  0m56.0s/1m0s
+dashboard   [  93% ] 20 VUs  0m56.0s/1m0s
+segments    [  93% ] 5 VUs   0m56.0s/1m0s
+
+running (0m57.0s), 45/45 VUs, 1902 complete and 0 interrupted iterations
+campaign    [  95% ] 20 VUs  0m57.0s/1m0s
+dashboard   [  95% ] 20 VUs  0m57.0s/1m0s
+segments    [  95% ] 5 VUs   0m57.0s/1m0s
+
+running (0m58.0s), 45/45 VUs, 1934 complete and 0 interrupted iterations
+campaign    [  97% ] 20 VUs  0m58.0s/1m0s
+dashboard   [  97% ] 20 VUs  0m58.0s/1m0s
+segments    [  97% ] 5 VUs   0m58.0s/1m0s
+
+running (0m59.0s), 45/45 VUs, 1972 complete and 0 interrupted iterations
+campaign    [  98% ] 20 VUs  0m59.0s/1m0s
+dashboard   [  98% ] 20 VUs  0m59.0s/1m0s
+segments    [  98% ] 5 VUs   0m59.0s/1m0s
+
+running (1m00.0s), 45/45 VUs, 2007 complete and 0 interrupted iterations
+campaign    [ 100% ] 20 VUs  1m00.0s/1m0s
+dashboard   [ 100% ] 20 VUs  1m00.0s/1m0s
+segments    [ 100% ] 5 VUs   1m00.0s/1m0s
+
+running (1m01.0s), 11/45 VUs, 2041 complete and 0 interrupted iterations
+campaign  ↓ [ 100% ] 20 VUs  1m0s
+dashboard ↓ [ 100% ] 20 VUs  1m0s
+segments  ↓ [ 100% ] 5 VUs   1m0s
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{scenario:campaign}
+    ✓ 'p(95)<2000' p(95)=634.2ms
+
+    http_req_duration{scenario:dashboard}
+    ✓ 'p(95)<1500' p(95)=397.87ms
+
+    http_req_duration{scenario:segments}
+    ✓ 'p(95)<5000' p(95)=179.7ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 2052    33.556719/s
+    checks_succeeded...: 100.00% 2052 out of 2052
+    checks_failed......: 0.00%   0 out of 2052
+
+    ✓ page loaded
+    ✓ preview shown
+
+    HTTP
+    http_req_duration..............: avg=227.4ms  min=1.69ms  med=154.66ms max=1.43s    p(90)=459.25ms p(95)=530.3ms 
+      { expected_response:true }...: avg=227.4ms  min=1.69ms  med=154.66ms max=1.43s    p(90)=459.25ms p(95)=530.3ms 
+      { scenario:campaign }........: avg=328.28ms min=92.68ms med=289.3ms  max=1.43s    p(90)=524.3ms  p(95)=634.2ms 
+      { scenario:dashboard }.......: avg=208.32ms min=86.85ms med=156.31ms max=1.21s    p(90)=346.63ms p(95)=397.87ms
+      { scenario:segments }........: avg=53.75ms  min=1.69ms  med=19.06ms  max=899.07ms p(90)=137.73ms p(95)=179.7ms 
+    http_req_failed................: 0.00%  0 out of 2332
+    http_reqs......................: 2332   38.135609/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.32s    min=1.08s   med=1.21s    max=3.3s     p(90)=1.68s    p(95)=2.07s   
+    iterations.....................: 2052   33.556719/s
+    vus............................: 11     min=11        max=45
+    vus_max........................: 45     min=45        max=45
+
+    NETWORK
+    data_received..................: 29 MB  467 kB/s
+    data_sent......................: 765 kB 13 kB/s
+
+
+
+
+running (1m01.2s), 00/45 VUs, 2052 complete and 0 interrupted iterations
+campaign  ✓ [ 100% ] 20 VUs  1m0s
+dashboard ✓ [ 100% ] 20 VUs  1m0s
+segments  ✓ [ 100% ] 5 VUs   1m0s

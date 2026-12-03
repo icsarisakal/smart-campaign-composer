@@ -1,0 +1,84 @@
+docker compose -f compose.yaml -f compose.dev.yaml exec app go run . campaign:load-test --export=storage/app/private/loadtest/provider-ids.json 
+Campaign 4 prepared: Yük testi #4
+24820 messages written in 556ms
+{"time":"2026-12-03T21:04:52.482183604Z","level":"info","message":"campaign send dispatched","campaign_id":4,"messages":24820,"chunks":25,"trace_id":"d18744ce89b1fd4dd5cd4efbb832bf76","span_id":"7af0b16318b261fd","command":"campaign:load-test"}
+     0s  24820 queued
+     5s  24654 queued
+    10s  24404 queued
+    15s  24154 queued
+    20s  23905 queued
+    25s  23655 queued
+    30s  23405 queued
+    35s  23155 queued
+    40s  22905 queued
+    45s  22657 queued
+    50s  22407 queued
+    55s  22157 queued
+    60s  21907 queued
+    65s  21657 queued
+    70s  21407 queued
+    75s  21156 queued
+    80s  20907 queued
+    85s  20657 queued
+    90s  20407 queued
+    95s  20157 queued
+   100s  19908 queued
+   105s  19658 queued
+   110s  19409 queued
+   115s  19158 queued
+   120s  18909 queued
+   125s  18660 queued
+   130s  18411 queued
+   135s  18161 queued
+   140s  17912 queued
+   145s  17662 queued
+   150s  17413 queued
+   155s  17163 queued
+   160s  16914 queued
+   165s  16666 queued
+   170s  16415 queued
+   175s  16167 queued
+   180s  15917 queued
+   185s  15666 queued
+   190s  15416 queued
+   195s  15166 queued
+   200s  14916 queued
+   205s  14666 queued
+   210s  14415 queued
+   215s  14165 queued
+   220s  13915 queued
+   225s  13667 queued
+   230s  13416 queued
+   235s  13166 queued
+   240s  12916 queued
+   245s  12432 queued
+   250s  11685 queued
+   255s  10936 queued
+   260s  10184 queued
+   265s  9434 queued
+   270s  8707 queued
+   275s  8208 queued
+   280s  7709 queued
+   285s  7206 queued
+   290s  6706 queued
+   295s  6209 queued
+   300s  5709 queued
+   305s  5209 queued
+   310s  4709 queued
+   315s  4208 queued
+   320s  3709 queued
+   325s  3209 queued
+   330s  2711 queued
+   335s  2212 queued
+   340s  1713 queued
+   345s  1215 queued
+   350s  721 queued
+   355s  235 queued
+   360s  4 queued
+┌─────────┬──────────┬───────┬────────┬─────────┬─────────┬────────────────────┬────────┐
+│ Channel ┆ Messages ┆ Sent  ┆ Failed ┆ Skipped ┆ Retried ┆ First to last send ┆ Rate   │
+╞═════════╪══════════╪═══════╪════════╪═════════╪═════════╪════════════════════╪════════╡
+│ sms     ┆ 13383    ┆ 13248 ┆ 614    ┆ 0       ┆ -454    ┆ 301 s              ┆ 44.0/s │
+│ email   ┆ 11437    ┆ 11333 ┆ 104    ┆ 0       ┆ 25      ┆ 119 s              ┆ 95.2/s │
+└─────────┴──────────┴───────┴────────┴─────────┴─────────┴────────────────────┴────────┘
+Batch finished 6m5s after dispatch.

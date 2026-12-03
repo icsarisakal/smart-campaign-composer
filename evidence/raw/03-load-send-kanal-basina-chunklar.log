@@ -1,0 +1,64 @@
+docker compose -f compose.yaml -f compose.dev.yaml exec app go run . campaign:load-test --export=storage/app/private/loadtest/provider-ids.json 
+Campaign 5 prepared: Yük testi #5
+24071 messages written in 583ms
+{"time":"2026-12-03T21:11:49.798293178Z","level":"info","message":"campaign send dispatched","campaign_id":5,"messages":24071,"chunks":25,"trace_id":"52085443414d583db1126331709e517a","span_id":"3063cc7be8b7ead4","command":"campaign:load-test"}
+     0s  24071 queued
+     5s  23678 queued
+    10s  22928 queued
+    15s  22180 queued
+    20s  21431 queued
+    25s  20947 queued
+    30s  20298 queued
+    35s  19548 queued
+    40s  19196 queued
+    45s  18939 queued
+    50s  18690 queued
+    55s  18242 queued
+    60s  17494 queued
+    65s  16745 queued
+    70s  15997 queued
+    75s  15434 queued
+    80s  15184 queued
+    85s  14934 queued
+    90s  14686 queued
+    95s  14437 queued
+   100s  13777 queued
+   105s  13027 queued
+   110s  12296 queued
+   115s  11546 queued
+   120s  11182 queued
+   125s  10566 queued
+   130s  9816 queued
+   135s  9429 queued
+   140s  9180 queued
+   145s  8769 queued
+   150s  8018 queued
+   155s  7426 queued
+   160s  7176 queued
+   165s  6926 queued
+   170s  6675 queued
+   175s  6426 queued
+   180s  5797 queued
+   185s  5047 queued
+   190s  4297 queued
+   195s  3548 queued
+   200s  3175 queued
+   205s  2720 queued
+   210s  2471 queued
+   215s  2221 queued
+   220s  1972 queued
+   225s  1722 queued
+   230s  1472 queued
+   235s  1221 queued
+   240s  972 queued
+   245s  723 queued
+   250s  473 queued
+   255s  225 queued
+   260s  7 queued
+┌─────────┬──────────┬───────┬────────┬─────────┬─────────┬────────────────────┬────────┐
+│ Channel ┆ Messages ┆ Sent  ┆ Failed ┆ Skipped ┆ Retried ┆ First to last send ┆ Rate   │
+╞═════════╪══════════╪═══════╪════════╪═════════╪═════════╪════════════════════╪════════╡
+│ sms     ┆ 12877    ┆ 12707 ┆ 561    ┆ 35      ┆ 25      ┆ 261 s              ┆ 48.6/s │
+│ email   ┆ 11194    ┆ 11096 ┆ 364    ┆ 12      ┆ 19      ┆ 201 s              ┆ 55.1/s │
+└─────────┴──────────┴───────┴────────┴─────────┴─────────┴────────────────────┴────────┘
+Batch finished 4m25s after dispatch.

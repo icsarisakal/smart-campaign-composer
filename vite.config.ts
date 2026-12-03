@@ -15,7 +15,15 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**', '.claude/**', 'ai-sessions/**', 'graphify-out/**'],
+        // evidence/ keeps raw test output as it was produced.
+        ignorePatterns: [
+            '**/*.md',
+            'resources/views/**',
+            '.claude/**',
+            'ai-sessions/**',
+            'graphify-out/**',
+            'evidence/**',
+        ],
         overrides: [{ files: ['*.yaml', '*.yml'], options: { tabWidth: 2 } }],
     },
     plugins: lazyPlugins(() => [
