@@ -23,7 +23,7 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
 | SMS / e-posta | Kendi provider arayüzümüz + mock | Framework'ün `sms` paketi sadece Telnyx'i destekliyor, `mail` paketinde SMTP yok. |
 | Audit / activity log | PostgreSQL | Bölüm 8. |
 | Observability | Grafana, Loki, Tempo, Prometheus, Alloy | Sentry yok. |
-| Stres testi | k6 | Compose dışından çalıştırılır. |
+| Stres testi | k6 | Compose servisi değil; `make k6-*` tek seferlik bir `grafana/k6` konteynerini compose ağında çalıştırır, metrikler Prometheus'a yazılır. Toplu gönderim için Claude'suz `campaign:load-test` komutu (`make load-send`). Sonuçlar README'de. |
 
 ## 3. Modüller
 
@@ -68,7 +68,7 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
      | unsubscribed | %0,5 | %0,3 |
 
      `MOCK_SMS_EVENTS` / `MOCK_EMAIL_EVENTS` (`delivered=0.95,clicked=0.08` biçimi) oranları, `MOCK_EVENTS=false` olayları kapatır. Worker webhook'a `MOCK_WEBHOOK_URL` ile ulaşır (compose'da `http://app:8000`).
-   - **Hız ve parça:** SMS 50/sn, e-posta 100/sn, job başına 1.000 mesaj (`SEND_SMS_PER_SECOND`, `SEND_EMAIL_PER_SECOND`, `SEND_CHUNK_SIZE`). Hız sınırı bütün worker'lar için ortaktır (`rate.Attempt`, anahtar `provider:<kanal>`, cache'te). Gönderim süresini en çok bu belirler: 1.600 SMS yaklaşık 32 sn.
+   - **Hız ve parça:** SMS 50/sn, e-posta 100/sn, job başına 1.000 mesaj (`SEND_SMS_PER_SECOND`, `SEND_EMAIL_PER_SECOND`, `SEND_CHUNK_SIZE`). Her chunk tek kanalın mesajlarını alır ve kanalların chunk'ları batch'te sırayla dizilir; böylece iki kanalın sınırı baştan birlikte kullanılır ([ADR-0007](adr/0007-chunked-rate-limited-sending.md)). Hız sınırı bütün worker'lar için ortaktır (`rate.Attempt`, anahtar `provider:<kanal>`, cache'te). Gönderim süresini en çok bu belirler: 1.600 SMS yaklaşık 32 sn.
    - **Webhook'lar** (`POST /api/webhooks/{sms,email}`, `handlers/deliveryevents`): `X-Signature` gövdenin `WEBHOOK_SECRET` ile HMAC-SHA256'sıdır (hex); yanlışsa ya da secret boşsa 401. Gövde `{provider_event_id, provider_message_id, event, occurred_at, data}`. Olay `message_events`'e `provider_event_id` unique olarak yazılır; aynı olay ikinci kez sayılmaz (`duplicate`). Bilinmeyen mesaj 404 döner, sağlayıcı tekrar dener. Etkiler (`sending.Record`, aynı transaction): delivered → mesaj `delivered`; failed → `failed` ve nedeni `error`'a, `data.permanent` ise adres `suppressions`'a (reason `bounce`); unsubscribed → müşterinin o kanaldaki izni `opt_out`, kaynak `form`; converted → tutar `payload`'da (analitik 8. adımda).
 9. **Analitik** (`analytics`): Canlı yayın yok. Veri sayfa açılınca ya da yenilenince güncel gelir; hiçbir şey önceden hesaplanmaz, sorgular `messages` ve `message_events`'i okur. Hem dashboard'dan hem kampanya detayından görüntülenir.
    - **Huni** (kanal ve varyant başına): mesaj, atlandı, gönderildi (sağlayıcının kabul ettiği, `provider_msg_id` dolu), iletildi, başarısız; olaylardan tekil mesaj sayısıyla açıldı, tıklandı, dönüşüm, abonelikten çıktı; dönüşüm olaylarının `payload.amount` toplamı gelir (TRY). Oranlar 0–1 arası: iletim gönderilenlere, diğerleri iletilenlere göre. Açılma yalnızca e-postada; toplamın açılma oranı e-postanınkidir.
@@ -207,7 +207,7 @@ Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce`
   - `sending_started_at`'i yazar ve aşamayı `sending` yapar. "Taslağa geri al" aynı kilidi alır; gönderim başladıysa reddedilir.
   - Mesajları kanal başına tek bir `INSERT … SELECT` ile yazar: segmentin SQL'i ve önizlemeyle aynı ulaşılabilirlik kuralı (izin, adres, kara liste, frekans sınırı). `idempotency_key` = `campaign:customer:channel:variant`; `ON CONFLICT DO NOTHING` sayesinde step tekrar çalışırsa mesajlar ikinci kez yazılmaz.
   - **A/B:** e-posta alıcıları `md5(campaign_id:customer_id)`'nin ilk baytının çift ya da tek olmasına göre 50/50 bölünür. Bölünme deterministiktir; mesaj ilgili varyantın `campaign_contents` satırına bağlanır.
-- `send.dispatch` step'i (`sending.Dispatch`): kuyruktaki mesaj ID'lerini 1.000'lik `SendChunk` job'larına böler ve `queue.NewBatch(…).AllowFailures().Finally(SendFinished)` ile gönderir; `send_batch_id`'yi kampanyaya yazar. Kampanyanın batch'i zaten varsa yeniden göndermez.
+- `send.dispatch` step'i (`sending.Dispatch`): kuyruktaki mesajları kanal başına 1.000'lik `SendChunk` job'larına böler, kanalları sırayla dizer ve `queue.NewBatch(…).AllowFailures().Finally(SendFinished)` ile gönderir; `send_batch_id`'yi kampanyaya yazar. Kampanyanın batch'i zaten varsa yeniden göndermez.
 - Bekleme: `send.progress.<n>` step'i batch'in bitip bitmediğine bakar (`queue.FindBatch`). Bitmediyse `campaigns.<id>.sent` inbox'ı 2 dakika dinlenir (`NextWithin`); batch'in `Finally` callback'i bu token'ı `Resume` eder. Callback kaybolsa da run 2 dakikada bir kontrol eder.
 - `send.complete` step'i `status = sent`, `stage = sent` ve `sent_at`'i yazar. Faz 5 8. adımda eklenecek.
 - **`SendChunk` job'u** (`RetryFor` 1 saat, `MaxErrors` 5, artan bekleme):
