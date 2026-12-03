@@ -16,10 +16,17 @@ import (
 type Services struct {
 	LLM      *llm.Service
 	Delivery *delivery.Service
+	// SummaryWindow is how long after sending a campaign's results are summarised
+	// on their own (SUMMARY_WINDOW, a Go duration such as 48h).
+	SummaryWindow time.Duration
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	return Services{LLM: newLLM(env), Delivery: newDelivery(env)}
+	return Services{
+		LLM:           newLLM(env),
+		Delivery:      newDelivery(env),
+		SummaryWindow: env.Value("SUMMARY_WINDOW", 48*time.Hour, time.ParseDuration),
+	}
 }
 
 // DeliveryService lets the delivery package reach its service without importing

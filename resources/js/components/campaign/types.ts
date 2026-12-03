@@ -11,6 +11,7 @@ export type Stage =
     | 'ready_to_send'
     | 'sending'
     | 'sent'
+    | 'summarizing'
     | 'failed'
     | 'cancelled';
 
@@ -108,6 +109,7 @@ export const stageLabels: Record<Stage, string> = {
     ready_to_send: 'Gönderime hazır',
     sending: 'Gönderiliyor',
     sent: 'Gönderildi',
+    summarizing: 'Özetleniyor',
     failed: 'Hata',
     cancelled: 'İptal',
 };

@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"go.laravel.com/db"
 
@@ -101,6 +102,21 @@ func CampaignReport(ctx context.Context, campaignID int64) (Report, error) {
 	return report, nil
 }
 
+// Benchmark sums, per channel, the campaigns other than campaignID that were sent
+// since since, and returns how many there were.
+func Benchmark(ctx context.Context, campaignID int64, since time.Time) ([]Funnel, int64, error) {
+	campaigns, err := db.SelectOne[int64](ctx, `select count(*) from campaigns
+		where status = 'sent' and id <> ? and sent_at >= ?::timestamp`, campaignID, since.UTC())
+	if err != nil || campaigns == 0 {
+		return nil, 0, err
+	}
+
+	funnels, err := funnelsWhere(ctx, false, `m.campaign_id in (
+			select id from campaigns where status = 'sent' and id <> ? and sent_at >= ?::timestamp)`, campaignID, since.UTC())
+
+	return merge(funnels), campaigns, err
+}
+
 // merge sums each channel's variants.
 func merge(funnels []Funnel) []Funnel {
 	var channels []Funnel
@@ -139,9 +155,9 @@ func total(channels []Funnel) Funnel {
 // is set, by the variant of their content. where is written by this package, never
 // from input; its values are bound.
 func funnelsWhere(ctx context.Context, byVariant bool, where string, args ...any) ([]Funnel, error) {
-	variant := "'A'"
+	variant, groups, order := "'A'", "m.channel", "m.channel desc"
 	if byVariant {
-		variant = "cc.variant"
+		variant, groups, order = "cc.variant", "m.channel, cc.variant", "m.channel desc, cc.variant"
 	}
 
 	type row struct {
@@ -182,8 +198,8 @@ func funnelsWhere(ctx context.Context, byVariant bool, where string, args ...any
 			from message_events me where me.message_id = m.id
 		) e on true
 		where %s
-		group by m.channel, %s
-		order by m.channel desc, %s`, variant, where, variant, variant), args...)
+		group by %s
+		order by %s`, variant, where, groups, order), args...)
 	if err != nil {
 		return nil, err
 	}

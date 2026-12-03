@@ -28,6 +28,7 @@ const (
 	StageReadyToSend Stage = "ready_to_send"
 	StageSending     Stage = "sending"
 	StageSent        Stage = "sent"
+	StageSummarizing Stage = "summarizing"
 	StageFailed      Stage = "failed"
 	StageCancelled   Stage = "cancelled"
 )

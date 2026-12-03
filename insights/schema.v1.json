@@ -1,0 +1,25 @@
+{
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["summary", "highlights", "recommendations"],
+    "properties": {
+        "summary": { "type": "string" },
+        "highlights": { "type": "array", "items": { "type": "string" } },
+        "recommendations": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["title", "detail", "area"],
+                "properties": {
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" },
+                    "area": {
+                        "type": "string",
+                        "enum": ["audience", "content", "timing", "channel", "offer", "ab_test"]
+                    }
+                }
+            }
+        }
+    }
+}
