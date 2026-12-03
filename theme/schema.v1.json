@@ -1,0 +1,10 @@
+{
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["html", "css", "summary"],
+    "properties": {
+        "html": { "type": "string" },
+        "css": { "type": "string" },
+        "summary": { "type": "string" }
+    }
+}
