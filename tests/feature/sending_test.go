@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 	"go.laravel.com/workflowtest"
 
 	"app/campaigns"
@@ -32,7 +33,7 @@ func scheduledCampaign(t *testing.T, client *laraveltest.Client, channels []mode
 	scriptParts(fake, channels)
 	c := newCampaign(t, client)
 
-	run := workflowtest.Start(client, workflows.CampaignLifecycle{CampaignID: c.ID})
+	run := startLifecycle(client, c.ID)
 	run.AssertWaitingFor(workflows.CommandsFor(c.ID))
 	approveParts(t, client, c.ID, append([]campaigns.Part{campaigns.PartPlan, campaigns.PartSegment}, campaigns.ContentParts(*plan.Plan)...)...)
 	run.Resume(workflows.CommandsFor(c.ID), workflows.Command{Action: workflows.Approve, ScheduledAt: client.Now().Add(time.Hour)})
@@ -314,4 +315,40 @@ func TestASendChunkSendsNothingForACancelledCampaign(t *testing.T) {
 	if n := providerFake(client).Sent(); n != 0 {
 		t.Errorf("sent %d messages of a cancelled campaign", n)
 	}
+}
+
+func TestCancellingDuringSendingSkipsTheRestAndStopsTheBatch(t *testing.T) {
+	client := tests.New(t, laraveltest.Queue("database"))
+	smsCustomer(client, "Ankara", false)
+	smsCustomer(client, "Ankara", false)
+	c, _ := queuedCampaign(t, client, []models.Channel{models.SMS})
+	if err := sending.Dispatch(client.Context(), c.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := campaigns.Cancel(client.Context(), c.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	client.AssertDatabaseMissing("messages", db.Values{"campaign_id": c.ID, "status": "queued"})
+	client.AssertDatabaseHas("messages", db.Values{"campaign_id": c.ID, "status": "skipped", "error": campaigns.CancelledReason})
+	batch, found, err := queue.FindBatch(client.Context(), queue.BatchID(*campaign(t, client, c.ID).SendBatchID))
+	if err != nil || !found || !batch.Cancelled() {
+		t.Errorf("batch = %+v, found %v, %v; want it cancelled", batch, found, err)
+	}
+}
+
+func TestACampaignWithEveryMessageFailedIsStillSent(t *testing.T) {
+	client := tests.New(t)
+	customer := smsCustomer(client, "Ankara", false)
+	c, run := scheduledCampaign(t, client, []models.Channel{models.SMS}, false)
+	providerFake(client).FailFor(*customer.Phone, &delivery.PermanentError{Reason: "invalid phone number"})
+
+	client.Travel(2 * time.Hour)
+	run.Advance().AssertCompleted()
+
+	if got := campaign(t, client, c.ID); got.Status != models.Sent {
+		t.Errorf("status = %s, want sent", got.Status)
+	}
+	client.AssertDatabaseHas("messages", db.Values{"campaign_id": c.ID, "status": "failed"})
 }

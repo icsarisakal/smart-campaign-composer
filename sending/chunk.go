@@ -21,7 +21,7 @@ import (
 
 // Reasons a queued message is skipped at send time, kept in messages.error.
 const (
-	reasonCancelled  = "kampanya iptal edildi"
+	reasonCancelled  = campaigns.CancelledReason
 	reasonNoConsent  = "izin geri çekildi"
 	reasonSuppressed = "adres kara listede"
 	reasonCapped     = "frekans sınırı"

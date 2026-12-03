@@ -12,12 +12,13 @@ import (
 	"app/llm"
 	"app/models"
 	"app/planning"
+	"app/sending"
 )
 
-// CampaignLifecycle is one campaign from brief to the moment it is due to send
-// (design.md §7): generate the plan (asking the marketer when the brief is unclear),
-// the segment and the content; take review commands until the campaign is approved;
-// wait for its time while it can still be rescheduled or reverted to draft.
+// CampaignLifecycle is one campaign from brief to sent (design.md §7): generate the
+// plan (asking the marketer when the brief is unclear), the segment and the content;
+// take review commands until the campaign is approved; wait for its time while it
+// can still be rescheduled or reverted to draft; then send it.
 type CampaignLifecycle struct {
 	CampaignID int64 `json:"campaign_id"`
 }
@@ -55,6 +56,10 @@ func AnswersFor(campaignID int64, round int) workflow.Token[bool] {
 
 const maxClarificationRounds = 3
 
+// sendCheckInterval is how often a sending run checks its batch, in case the
+// batch's callback could not wake it.
+const sendCheckInterval = 2 * time.Minute
+
 var generation = []workflow.StepOption{workflow.Timeout(3 * time.Minute)}
 
 func (c CampaignLifecycle) Handle(run *workflow.Run) error {
@@ -81,7 +86,7 @@ func (c CampaignLifecycle) Handle(run *workflow.Run) error {
 		}
 	}
 
-	return run.Do("ready to send", c.call(campaigns.MarkReadyToSend))
+	return c.send(run)
 }
 
 // Failed keeps the campaign a draft with the error, for the review screen's retry.
@@ -214,6 +219,39 @@ func (c CampaignLifecycle) wait(run *workflow.Run, commands *workflow.Inbox[Comm
 			}
 		}
 	}
+}
+
+// send writes the messages, queues them in chunks, waits until every chunk has run
+// and marks the campaign sent. A cancelled campaign stops before anything is sent;
+// the run is cancelled with it.
+func (c CampaignLifecycle) send(run *workflow.Run) error {
+	started, err := run.Step("recipients.resolve", func(ctx context.Context) (sending.Started, error) {
+		return sending.Start(ctx, c.CampaignID)
+	})
+	if err != nil || !started.Proceed {
+		return err
+	}
+	if err := run.Do("send.dispatch", c.call(sending.Dispatch)); err != nil {
+		return err
+	}
+
+	sent := run.Inbox(sending.SentFor(c.CampaignID))
+	for n := 0; ; n++ {
+		finished, err := run.Step(fmt.Sprintf("send.progress.%d", n), func(ctx context.Context) (bool, error) {
+			return sending.Finished(ctx, c.CampaignID)
+		})
+		if err != nil {
+			return err
+		}
+		if finished {
+			break
+		}
+		if _, _, err := sent.NextWithin(sendCheckInterval); err != nil {
+			return err
+		}
+	}
+
+	return run.Do("send.complete", c.call(sending.Complete))
 }
 
 func regenerate(ctx context.Context, campaignID int64, command Command) error {

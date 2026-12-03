@@ -16,6 +16,7 @@ import (
 	"app/models"
 	"app/planning"
 	"app/segment"
+	"app/sending"
 	"app/services"
 	"app/tests"
 	"app/workflows"
@@ -69,10 +70,16 @@ func reviewedCampaign(t *testing.T, client *laraveltest.Client) (models.Campaign
 	scriptParts(fake, []models.Channel{models.SMS})
 	c := newCampaign(t, client)
 
-	run := workflowtest.Start(client, workflows.CampaignLifecycle{CampaignID: c.ID})
+	run := startLifecycle(client, c.ID)
 	run.AssertWaitingFor(workflows.CommandsFor(c.ID))
 
 	return c, run
+}
+
+// startLifecycle starts a campaign's run claiming its tokens, as the handler does.
+func startLifecycle(client *laraveltest.Client, id int64) *workflowtest.Run {
+	return workflowtest.Start(client, workflows.CampaignLifecycle{CampaignID: id},
+		workflowtest.ClaimToken(workflows.CommandsFor(id)), workflowtest.ClaimToken(sending.SentFor(id)))
 }
 
 func approveParts(t *testing.T, client *laraveltest.Client, id int64, parts ...campaigns.Part) {
@@ -193,7 +200,7 @@ func TestApprovalWaitsForEveryPart(t *testing.T) {
 	}
 }
 
-func TestAScheduledCampaignBecomesReadyToSendOnTime(t *testing.T) {
+func TestAScheduledCampaignIsSentOnTime(t *testing.T) {
 	client := tests.New(t)
 	c, run := reviewedCampaign(t, client)
 
@@ -207,11 +214,20 @@ func TestAScheduledCampaignBecomesReadyToSendOnTime(t *testing.T) {
 
 	client.Travel(30 * time.Minute)
 	run.Advance().AssertWaitingFor(workflows.CommandsFor(c.ID))
+	if n := providerFake(client).Sent(); n != 0 {
+		t.Fatalf("sent %d messages before the scheduled time", n)
+	}
 	client.Travel(31 * time.Minute)
-	run.Advance().AssertStepRan("ready to send").AssertCompleted()
+	run.Advance().AssertStepRan("recipients.resolve").AssertStepRan("send.dispatch").
+		AssertStepRan("send.progress.0").AssertStepRan("send.complete").AssertCompleted()
 
-	if got := campaign(t, client, c.ID); got.Stage != models.StageReadyToSend {
-		t.Errorf("stage = %s, want ready_to_send", got.Stage)
+	got := campaign(t, client, c.ID)
+	if got.Status != models.Sent || got.Stage != models.StageSent || got.SentAt == nil || got.SendBatchID == nil {
+		t.Errorf("campaign = %s / %s, sent at %v, batch %v", got.Status, got.Stage, got.SentAt, got.SendBatchID)
+	}
+	client.AssertDatabaseHas("messages", db.Values{"campaign_id": c.ID, "status": "sent"})
+	if n := providerFake(client).Sent(); n != 1 {
+		t.Errorf("sent %d messages, want 1", n)
 	}
 }
 

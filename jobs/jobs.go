@@ -8,5 +8,6 @@ import (
 var All = []any{
 	RefreshCustomerMetrics{},
 	sending.SendChunk{},
+	sending.SendFinished{},
 	delivery.SimulateEvents{},
 }

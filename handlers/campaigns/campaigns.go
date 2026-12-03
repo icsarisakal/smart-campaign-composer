@@ -16,6 +16,7 @@ import (
 
 	"app/campaigns"
 	"app/models"
+	"app/sending"
 	"app/workflows"
 )
 
@@ -55,8 +56,9 @@ func (f *StoreCampaign) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Brief, rule.Required, rule.Min(10), rule.Max(4000)))
 }
 
-// Store saves the draft and starts its workflow. The run claims the command inbox at
-// once, so review commands sent while Claude is still writing are kept.
+// Store saves the draft and starts its workflow. The run claims its tokens at once:
+// review commands sent while Claude is still writing are kept, and so is the send
+// batch's wake-up if the batch finishes before the run waits for it.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreCampaign]()
 	if err != nil {
@@ -69,6 +71,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	started, err := workflow.ClaimToken(workflows.CommandsFor(c.ID)).
+		ClaimToken(sending.SentFor(c.ID)).
 		Attribute("campaign", fmt.Sprint(c.ID)).
 		StartOnce(r, fmt.Sprintf("campaigns.%d", c.ID), workflows.CampaignLifecycle{CampaignID: c.ID})
 	if err != nil {

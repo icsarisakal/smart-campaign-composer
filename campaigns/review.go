@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 
 	"app/brand"
 	"app/content"
@@ -179,12 +180,6 @@ func OpenReview(ctx context.Context, id int64) error {
 	return setStage(ctx, id, models.StageReview, nil)
 }
 
-// MarkReadyToSend records that the scheduled time has come. Sending is added by the
-// send workflow phase.
-func MarkReadyToSend(ctx context.Context, id int64) error {
-	return setStage(ctx, id, models.StageReadyToSend, nil)
-}
-
 // MarkFailed records a workflow that failed for good. The campaign stays a draft.
 func MarkFailed(ctx context.Context, id int64, cause error) error {
 	return setStage(ctx, id, models.StageFailed, new(cause.Error()))
@@ -211,9 +206,16 @@ func setStage(ctx context.Context, id int64, stage models.Stage, lastError *stri
 	return err
 }
 
-// Cancel cancels a draft or scheduled campaign.
+// CancelledReason is kept on the messages a cancellation stops.
+const CancelledReason = "kampanya iptal edildi"
+
+// Cancel cancels a draft or scheduled campaign, also while it is being sent: its
+// queued messages are skipped and its send batch is cancelled, so the chunks not
+// yet started never run. A chunk that is running checks the campaign before each
+// message and stops too.
 func Cancel(ctx context.Context, id int64) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
+	var batch *string
+	err := db.Transaction(ctx, func(ctx context.Context) error {
 		c, err := model.Query[models.Campaign]().WhereEq("id", id).LockForUpdate().First(ctx)
 		if err != nil {
 			return err
@@ -221,9 +223,21 @@ func Cancel(ctx context.Context, id int64) error {
 		if c.Status == models.Sent || c.Status == models.Cancelled {
 			return ErrLocked
 		}
+		batch = c.SendBatchID
 
-		return model.Update(ctx, &c, db.Values{"status": models.Cancelled, "stage": models.StageCancelled})
+		if err := model.Update(ctx, &c, db.Values{"status": models.Cancelled, "stage": models.StageCancelled}); err != nil {
+			return err
+		}
+		_, err = model.Query[models.Message]().WhereEq("campaign_id", id).WhereEq("status", models.MessageQueued).
+			Update(ctx, db.Values{"status": models.MessageSkipped, "error": CancelledReason})
+
+		return err
 	})
+	if err != nil || batch == nil {
+		return err
+	}
+
+	return queue.CancelBatch(ctx, queue.BatchID(*batch))
 }
 
 // SetApproval records the marketer's decision on one part.
