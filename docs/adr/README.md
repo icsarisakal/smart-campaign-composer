@@ -15,3 +15,5 @@ Her kayıt bir kararı, alındığı bağlamı, değerlendirilen seçenekleri ve
 | [0009](0009-analytics-on-read.md) | Analitik okuma anında hesaplanır; önceden toplanmış tablo yok | Kabul edildi |
 | [0010](0010-explicit-audit-and-buffered-activity.md) | Audit log açık çağrılarla ve aynı transaction'da; activity log tamponlu | Kabul edildi |
 | [0011](0011-metrics-client-golang-worker-port.md) | Metrikler client_golang ile; worker kendi portunda sunar | Kabul edildi |
+| [0012](0012-users-permissions-and-two-factor.md) | Kullanıcılar, kişi bazlı yetkiler (CASL) ve isteğe bağlı TOTP | Kabul edildi |
+| [0013](0013-runs-without-env-and-api-key.md) | Tek komutla kurulum: varsayılanlar, üretilen gizli değerler, mock Claude | Kabul edildi |

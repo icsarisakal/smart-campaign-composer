@@ -19,7 +19,8 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
 | Veritabanı | PostgreSQL | |
 | Kuyruk | Laravel Go `database` sürücüsü | Redis yok. |
 | Kampanya akışı | Laravel Go Workflows | Bölüm 7. |
-| AI | Claude API (resmi Go SDK, `anthropic-sdk-go/v2`) | `llm` paketinde bir arayüzün arkasında; testte fake. Model panelden seçilir. |
+| AI | Claude API (resmi Go SDK, `anthropic-sdk-go/v2`) | `llm` paketinde bir arayüzün arkasında; testte fake, anahtar yoksa kural tabanlı mock (ADR-0013). Model panelden seçilir. |
+| Kimlik ve yetki | Laravel Go `auth` oturumları + kendi `totp` paketi; frontend'de `@casl/react` | Kişi bazlı 11 yetki, rol yok (ADR-0012). E-postalar compose'da Mailpit'e gider. |
 | SMS / e-posta | Kendi provider arayüzümüz + mock | Framework'ün `sms` paketi sadece Telnyx'i destekliyor, `mail` paketinde SMTP yok. |
 | Audit / activity log | PostgreSQL | Bölüm 8. |
 | Observability | Grafana, Loki, Tempo, Prometheus, Alloy | Sentry yok. |
@@ -82,7 +83,9 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
     - Her özet `campaign_insights`'a yeni satırdır; yazıldığı rakamlar `metrics`'te saklanır. Sağlayıcıya ulaşan mesajı olmayan kampanyaya Claude çağrılmadan sabit bir not yazılır.
     - İlk özet (pencere ya da "Şimdi özetle") workflow'u bitirir. Sonra "Yeniden özetle" kuyruğa `insights.SummarizeCampaign` koyar; ekranda en yeni özet ve öncekiler görünür. Claude yazarken aşama `summarizing`'dir ve sayfa yoklar.
 
-Kapsam dışı: kimlik doğrulama ve roller (tek kullanıcı), gerçek SMS/e-posta sağlayıcıları, görsel segment builder (JSON düzenleme yeterli), WebSocket/SSE.
+11. **Kullanıcılar ve yetkiler** (`access`, ADR-0012): İlk ziyarette yönetici hesabı oluşturulur (`/setup`). Yönetici kullanıcı ekler; yeni kullanıcıya 72 saat geçerli geçici şifre e-postayla gider ve ilk girişte değiştirmesi istenir. İki adımlı doğrulama (TOTP) isteğe bağlıdır. Yetkiler kişi bazındadır (11 modül yetkisi, rol yok); sunucu her route'ta `access.Requires` ile denetler, frontend CASL ile gizler.
+
+Kapsam dışı: rol tabanlı yetki ve kampanya bazında yetki, kendi kendine şifre sıfırlama, gerçek SMS/e-posta sağlayıcıları, görsel segment builder (JSON düzenleme yeterli), WebSocket/SSE. Başlangıçta kimlik doğrulama da kapsam dışıydı (tek kullanıcı); teslim öncesi eklendi.
 
 ## 4. Veri modeli
 
@@ -110,7 +113,8 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 **AI ve kayıt**
 - `ai_generations` → campaigns: step (plan|segment|content|theme|summary), prompt_version, model, request, response, input_tokens, output_tokens, cost_usd, status
 - `campaign_insights` → campaigns: summary, highlights (jsonb), recommendations (jsonb), metrics (jsonb, özetin yazıldığı rakamlar), source (window|manual)
-- `audit_logs`: entity_type, entity_id, action, actor (user|system|ai), diff (jsonb). Append-only.
+- `audit_logs`: entity_type, entity_id, action, actor (user|system|ai), user_id (isteği yapan kullanıcı; FK yok, kullanıcılar silinmez), diff (jsonb). Append-only.
+- `users`: name, email, password (bcrypt), is_admin (en fazla bir, kısmi unique index), permissions (jsonb), must_change_password, password_expires_at, two_factor_secret / two_factor_recovery_codes (şifreli), two_factor_confirmed_at, two_factor_last_step, last_login_at, deactivated_at.
 - `activity_logs` → campaigns: type, message, properties (jsonb), actor (user|system|ai), created_at. Aylık partition.
 
 **Framework tabloları:** workflow (`workflow_runs`, `workflow_steps`, `workflow_waits`, `workflow_resumes`, `workflow_attributes`) ve kuyruk tabloları.
@@ -269,14 +273,14 @@ Mesaj başına info logu yazılmaz (stres testinde de); mesaj başına olaylar `
 
 - Tek bir multi-stage Dockerfile: `assets` (Node, `npm run build`), `build` (Go, `CGO_ENABLED=0`), `dev` (Go + air) ve `runtime` (alpine, root olmayan kullanıcı, `/up` health check).
 - Bu imaj compose'da `app`, `worker` (`queue:work --concurrency=$QUEUE_CONCURRENCY`) ve `scheduler` (`schedule:work`) olarak üç kez çalışır.
-- Migration'ları tek seferlik `migrate` servisi (`migrate --force`) çalıştırır; `app`, `worker` ve `scheduler` onun başarıyla bitmesini bekler.
-- Yanlarında `postgres`, `grafana`, `loki`, `tempo`, `prometheus` ve `alloy` servisleri var. Portlar host'a `127.0.0.1` üzerinden açılır; port tablosu CLAUDE.md'de.
+- Migration'ları ve seed'i tek seferlik `migrate` servisi (`migrate --force --seed`) çalıştırır; müşteri seeder'ı dolu bir veritabanını atlar. `app`, `worker` ve `scheduler` onun başarıyla bitmesini bekler.
+- Yanlarında `postgres`, `mailpit` (e-postalar, 8025), `grafana`, `loki`, `tempo`, `prometheus` ve `alloy` servisleri var. Portlar host'a `127.0.0.1` üzerinden açılır; port tablosu CLAUDE.md'de.
 - **İki mod:**
   - `make up`: yalnızca `compose.yaml`, build edilmiş imaj (prod benzeri).
   - `make dev`: `compose.dev.yaml` override'ı. Go servisleri kaynak bind mount ile air altında çalışır (hot reload), `vite` servisi HMR sunar (5173). `node_modules` konteynerde ayrı volume'dadır; host'unkiyle karışmaz.
   - `make fresh` dev veritabanını silip migration ve seed'i yeniden çalıştırır; `make seed` yalnızca seed'i çalıştırır.
   - `make test` da dev konteynerlerinde çalışır; böylece test DB'si compose Postgres'idir ve host'ta `.env` bağlantısı gerekmez.
-- **Gizli değerler:** Postgres şifreleri yalnızca `.env`'den gelir (`POSTGRES_PASSWORD`, `POSTGRES_READONLY_PASSWORD`); compose bunlar yoksa başlamaz. Konteynerdeki `DATABASE_URL` bu değerlerden kurulur. `.env` imaja girmez (`.dockerignore`).
+- **Gizli değerler (ADR-0013):** Compose `.env` olmadan da başlar. Postgres şifrelerinin yerel varsayılanları var (port yalnızca `127.0.0.1`'de); `.env`'de verilen değer geçerlidir. Konteynerdeki `DATABASE_URL` bu değerlerden kurulur. `APP_KEY` ve `WEBHOOK_SECRET` `.env`'de boşsa `docker/app/entrypoint.sh` ilk açılışta üretip `app-secrets` volume'una yazar. `ANTHROPIC_API_KEY` yoksa mock Claude (`llm/mock.go`) çalışır. `.env` imaja girmez (`.dockerignore`).
 - **dbhub rolü:** Postgres volume'u ilk kez oluşturulurken `docker/postgres/initdb/` script'i salt okunur bir rol açar (`default_transaction_read_only`, `SELECT` + default privileges).
 - **Observability akışı:**
   - Loglar: Alloy Docker soketinden yalnızca `smart-campaign-composer` compose projesinin konteynerlerini okur. JSON satırlarda `level` ve `service` label olur; `trace_id`, `span_id`, `campaign_id` structured metadata olarak tutulur (label kardinalitesi düşük kalır).
