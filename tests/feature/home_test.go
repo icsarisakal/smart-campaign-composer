@@ -6,8 +6,8 @@ import (
 	"app/tests"
 )
 
-func TestTheHomePageOpensTheCampaigns(t *testing.T) {
+func TestTheHomePageOpensTheDashboard(t *testing.T) {
 	client := tests.New(t)
 
-	client.Get("/").AssertRedirect("/campaigns")
+	client.Get("/").AssertRedirect("/dashboard")
 }

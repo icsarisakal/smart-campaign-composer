@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 const navigation = [
+    { href: '/dashboard', label: 'Dashboard' },
     { href: '/campaigns', label: 'Kampanyalar' },
     { href: '/segments/lab', label: 'Segment Lab' },
     { href: '/themes', label: 'Temalar' },
@@ -17,7 +18,7 @@ export default function AppLayout({ title, children }: { title: string; children
         <div className="min-h-screen bg-stone-50 text-stone-900">
             <header className="border-b border-stone-200 bg-white">
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-6 px-6 py-4">
-                    <Link href="/campaigns" className="text-sm font-semibold tracking-tight">
+                    <Link href="/dashboard" className="text-sm font-semibold tracking-tight">
                         Smart Campaign Composer
                     </Link>
                     <nav className="flex gap-1 text-sm">

@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -155,12 +156,48 @@ func total(channels []Funnel) Funnel {
 // is set, by the variant of their content. where is written by this package, never
 // from input; its values are bound.
 func funnelsWhere(ctx context.Context, byVariant bool, where string, args ...any) ([]Funnel, error) {
-	variant, groups, order := "'A'", "m.channel", "m.channel desc"
-	if byVariant {
-		variant, groups, order = "cc.variant", "m.channel, cc.variant", "m.channel desc, cc.variant"
+	grouped, err := count(ctx, grouping{channel: true, variant: byVariant}, where, args...)
+	funnels := make([]Funnel, 0, len(grouped))
+	for _, g := range grouped {
+		funnels = append(funnels, g.Funnel)
+	}
+
+	return funnels, err
+}
+
+// grouping says what count splits the messages by.
+type grouping struct {
+	channel, variant, campaign bool
+}
+
+type counted struct {
+	CampaignID int64
+	Funnel
+}
+
+// count counts the messages matching where, split as g says.
+func count(ctx context.Context, g grouping, where string, args ...any) ([]counted, error) {
+	channel, variant, campaign := "''", "''", "0::bigint"
+	var groups, order []string
+	if g.campaign {
+		campaign = "m.campaign_id"
+		groups, order = append(groups, campaign), append(order, campaign+" desc")
+	}
+	if g.channel {
+		channel = "m.channel"
+		groups, order = append(groups, channel), append(order, channel+" desc")
+	}
+	if g.variant {
+		variant = "cc.variant"
+		groups, order = append(groups, variant), append(order, variant)
+	}
+	groupBy := ""
+	if len(groups) > 0 {
+		groupBy = "group by " + strings.Join(groups, ", ") + " order by " + strings.Join(order, ", ")
 	}
 
 	type row struct {
+		CampaignID   int64
 		Channel      models.Channel
 		Variant      models.Variant
 		Messages     int64
@@ -174,7 +211,7 @@ func funnelsWhere(ctx context.Context, byVariant bool, where string, args ...any
 		Unsubscribed int64
 		Revenue      float64
 	}
-	rows, err := db.Select[row](ctx, fmt.Sprintf(`select m.channel, %s as variant,
+	rows, err := db.Select[row](ctx, fmt.Sprintf(`select %s as campaign_id, %s as channel, %s as variant,
 			count(*) as messages,
 			count(*) filter (where m.provider_msg_id is not null) as sent,
 			count(*) filter (where e.delivered) as delivered,
@@ -198,13 +235,12 @@ func funnelsWhere(ctx context.Context, byVariant bool, where string, args ...any
 			from message_events me where me.message_id = m.id
 		) e on true
 		where %s
-		group by %s
-		order by %s`, variant, where, groups, order), args...)
+		%s`, campaign, channel, variant, where, groupBy), args...)
 	if err != nil {
 		return nil, err
 	}
 
-	funnels := make([]Funnel, 0, len(rows))
+	result := make([]counted, 0, len(rows))
 	for _, r := range rows {
 		f := Funnel{
 			Channel: r.Channel, Variant: r.Variant, Messages: r.Messages, Sent: r.Sent, Delivered: r.Delivered,
@@ -212,8 +248,8 @@ func funnelsWhere(ctx context.Context, byVariant bool, where string, args ...any
 			Unsubscribed: r.Unsubscribed, Revenue: r.Revenue,
 		}
 		f.rate()
-		funnels = append(funnels, f)
+		result = append(result, counted{CampaignID: r.CampaignID, Funnel: f})
 	}
 
-	return funnels, nil
+	return result, nil
 }

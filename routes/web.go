@@ -20,6 +20,7 @@ import (
 	"app/handlers/campaignschedules"
 	"app/handlers/campaignsegments"
 	"app/handlers/campaignsummaries"
+	"app/handlers/dashboard"
 	"app/handlers/segmentdrafts"
 	"app/handlers/segmentlab"
 	"app/handlers/segmentpreviews"
@@ -31,7 +32,8 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", func(r *web.Request) *web.Response { return web.RedirectRoute("campaigns.index") })
+	route.Get("/", func(r *web.Request) *web.Response { return web.RedirectRoute("dashboard") })
+	route.Get("/dashboard", dashboard.Index).Name("dashboard")
 
 	route.Get("/campaigns", campaigns.Index).Name("campaigns.index")
 	route.Get("/campaigns/create", campaigns.Create).Name("campaigns.create")
