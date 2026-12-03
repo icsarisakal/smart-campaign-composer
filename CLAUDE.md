@@ -89,6 +89,7 @@ Tüm servisler Docker Compose ile çalışır. Portlar host'a yalnızca `127.0.0
 | worker | (host'a açık port yok) | `./app queue:work --concurrency=N`; metrikler compose ağında `worker:9464/metrics` |
 | scheduler | (port yok) | `./app schedule:work` |
 | postgres | 127.0.0.1:5432 | |
+| mailpit | http://127.0.0.1:8025 | Uygulamanın gönderdiği e-postalar (geçici şifreler); SMTP 127.0.0.1:1025 |
 | grafana | http://127.0.0.1:3000 | Loglar, metrikler, trace'ler tek ekranda |
 | prometheus | http://127.0.0.1:9090 | |
 | loki | http://127.0.0.1:3100 | |
@@ -111,21 +112,32 @@ Tüm servisler Docker Compose ile çalışır. Portlar host'a yalnızca `127.0.0
   - `LIMIT` kullan, mümkünse sayım ve ID getir.
   - Kişi verisi içeren kolonları (ad, telefon, e-posta) gerekmedikçe seçme. Session export'una girecek her şey bu kurala tabidir.
 
-## 7. Proje haritası: graphify
+## 7. Proje haritası
 
-- Kod tabanı haritası graphify ile tutulur. Çıktısı `graphify-out/` altındadır: `graph.json`, `GRAPH_REPORT.md`, `graph.html`.
-- **Kod tabanıyla ilgili bir soruda** (bir şey nerede, neyi etkiler, nasıl bağlı) geniş aramaya geçmeden önce graph'ı sorgula:
-  - `/graphify query "…"`, `/graphify path "A" "B"`, `/graphify explain "X"`
-  - ya da yerel MCP araçları.
-- **Graph'ı güncel tut:**
-  - `graphify hook install` ile commit'te yeniden oluşur.
-  - Elle güncellemek için `/graphify . --update` kullan (sadece değişen dosyaları işler).
-- **Commit politikası:**
-  - Geliştirme boyunca sadece `graphify-out/GRAPH_REPORT.md` commit edilir. `graph.json` ve `graph.html` `.gitignore`'dadır.
-  - Teslimde ikisi de eklenir: `.gitignore`'dan çıkarılır ve `chore(graphify): add full graph for submission` commit'i atılır. Bunu yalnızca kullanıcı "teslim" dediğinde yap.
-- **Yalnızca yerel graphify kullanılır** (`graphify-mcp`, kendi `graph.json`'ımız üzerinde).
-  - Hosted MCP'ye (`api.graphify.com`) bağlanma; kod repo dışına çıkmaz.
-  - graphify'ı repo kökü dışında bir dizin üzerinde çalıştırma.
+- Kod tabanıyla ilgili bir soruda (bir şey nerede, neyi etkiler, nasıl bağlı) önce şunlara bak:
+  - README'deki "Paketler" tablosu,
+  - `docs/design.md` (modüller, veri modeli, workflow),
+  - `docs/adr/` (kararların gerekçesi).
+- Planlamada graphify ile bir kod haritası tutulması kararlaştırılmıştı. Kurulmadı; `graphify-out/` yoktur.
+  - Kurulursa yalnızca yerel graphify kullanılır. Hosted MCP'ye (`api.graphify.com`) bağlanılmaz; kod repo dışına çıkmaz.
+
+## 7a. Kimlik ve yetki (ADR-0012)
+
+- **Her yeni web route'u bir yetkiye bağlanır.** `routes/web.go`'da `can(models.X)` grubuna ya da `admin` grubuna eklenir. Yetkisiz route eklenmez.
+- **Yeni bir modül yeni bir yetki ister.** Üç yer birlikte güncellenir:
+  - `models/permission.go`: sabit, etiket, açıklama.
+  - `resources/js/abilities.ts`: `rules` eşlemesi.
+  - Gerekirse `access.Home`.
+- **Frontend'de gizlemek koruma değildir.** Butonlar `useAppAbility()` ya da `<Can>` ile gizlenir; kontrol her zaman sunucuda da yapılır.
+- **Kullanıcı silinmez, pasif yapılır.** `audit_logs` kullanıcı ID'lerini tutar.
+- **Geçici şifre ve 2FA secret'ı loglara ya da kuyruğa yazılmaz.** E-posta `mail.Send` ile hemen gönderilir.
+- **Feature testleri** `tests.SignedIn(t)` (yönetici) ya da `tests.UserWith(client, yetkiler…)` ile yazılır.
+
+## 7b. Mock Claude (ADR-0013)
+
+- `ANTHROPIC_API_KEY` yoksa `llm/mock.go` her prompt'a kurallara uyan bir cevap döner.
+- **Yeni bir prompt eklenirse** mock'a da cevabı eklenir ve `tests/feature/llm_mock_test.go`'da kurallardan geçtiği sınanır.
+- Testler mock'u değil `llm.Fake`'i kullanır.
 
 ## 8. Laravel Go ile çalışma
 
