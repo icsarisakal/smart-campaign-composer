@@ -8,6 +8,8 @@ x-dev: &dev
   image: smart-campaign-composer:dev
   working_dir: /app
   environment:
+    APP_ENV: ${APP_ENV:-local}
+    APP_DEBUG: ${APP_DEBUG:-true}
     # Development defaults until the settings panel saves a choice.
     LLM_MODEL: claude-sonnet-5-5
     LLM_FALLBACK_MODEL: claude-opus-5-5
@@ -19,7 +21,7 @@ x-dev: &dev
 services:
   migrate:
     <<: *dev
-    command: ['go', 'run', '.', 'migrate', '--force']
+    command: ['go', 'run', '.', 'migrate', '--force', '--seed']
 
   app:
     <<: *dev

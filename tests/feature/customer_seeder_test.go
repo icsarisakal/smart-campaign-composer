@@ -32,3 +32,13 @@ func TestCustomersSeederBuildsCustomersWithConsentsEventsAndMetrics(t *testing.T
 		t.Errorf("seeded %+v, want events, consents and orders", counts)
 	}
 }
+
+func TestCustomersSeederLeavesASeededDatabaseAlone(t *testing.T) {
+	t.Setenv("SEED_CUSTOMERS", "20")
+	client := tests.New(t)
+
+	client.Seed("customers")
+	client.Seed("customers")
+
+	client.AssertDatabaseCount("customers", 20)
+}

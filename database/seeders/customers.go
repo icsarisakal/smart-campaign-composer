@@ -3,6 +3,7 @@ package seeders
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"math"
 	"os"
 	"strconv"
@@ -23,8 +24,17 @@ const defaultCustomerCount = 20_000
 // customers seeds fake customers with consents and a year of behaviour events. Each
 // customer follows a persona, so natural-language segments such as "cart abandoners of
 // the last two weeks" or "loyal high spenders" find real matches. A fixed faker seed
-// makes every run produce the same data. Run it on an empty database (make fresh).
+// makes every run produce the same data. A database that already has customers is
+// left alone, so `migrate --seed` can run on every start (make fresh seeds again).
 func customers(ctx context.Context) error {
+	seeded, err := model.Query[models.Customer]().Exists(ctx)
+	if err != nil || seeded {
+		if seeded {
+			slog.InfoContext(ctx, "Customers already seeded; skipping the customers seeder.")
+		}
+		return err
+	}
+
 	count, err := customerCount()
 	if err != nil {
 		return err

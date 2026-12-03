@@ -26,12 +26,16 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS dev
 ENV CGO_ENABLED=0
 RUN go install github.com/air-verse/air@v1.67.4
+COPY --chmod=755 docker/app/entrypoint.sh /usr/local/bin/docker-entrypoint
 WORKDIR /app
+ENTRYPOINT ["docker-entrypoint"]
 
 FROM alpine:${ALPINE_VERSION} AS runtime
 RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -S -g 10001 app \
-    && adduser -S -u 10001 -G app -h /app app
+    && adduser -S -u 10001 -G app -h /app app \
+    && mkdir -p /var/lib/scc && chown app:app /var/lib/scc
+COPY --chmod=755 docker/app/entrypoint.sh /usr/local/bin/docker-entrypoint
 WORKDIR /app
 COPY --from=build --chown=app:app /out/app ./app
 COPY --from=assets --chown=app:app /src/public ./public
@@ -43,4 +47,4 @@ ENV SERVER_HOST=0.0.0.0 \
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
     CMD wget -q -O /dev/null http://127.0.0.1:8000/up || exit 1
-ENTRYPOINT ["./app"]
+ENTRYPOINT ["docker-entrypoint", "./app"]

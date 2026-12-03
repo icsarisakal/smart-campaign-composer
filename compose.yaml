@@ -8,8 +8,17 @@ x-app: &app
   env_file:
     - path: .env
       required: false
+  # Every value has a default, so a fresh clone starts without a .env file. Values in
+  # .env win: compose reads them for the ${...} defaults below and through env_file.
+  # APP_KEY and WEBHOOK_SECRET are generated once per install by the entrypoint
+  # (docker/app/entrypoint.sh) when .env leaves them empty.
   environment: &app-env
-    DATABASE_URL: postgres://${POSTGRES_USER:-campaign}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-campaign_composer}?sslmode=disable
+    DATABASE_URL: postgres://${POSTGRES_USER:-campaign}:${POSTGRES_PASSWORD:-campaign-local}@postgres:5432/${POSTGRES_DB:-campaign_composer}?sslmode=disable
+    APP_NAME: ${APP_NAME:-Smart Campaign Composer}
+    APP_URL: ${APP_URL:-http://127.0.0.1:8000}
+    # Hosts served besides APP_URL's: the service name the mock provider's webhooks and
+    # Prometheus call. Without it a production APP_ENV answers them 400.
+    TRUSTED_HOSTS: ${TRUSTED_HOSTS:-app}
     SERVER_HOST: 0.0.0.0
     SERVER_PORT: '8000'
     LOG_FORMAT: json
@@ -17,12 +26,22 @@ x-app: &app
     OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
     MOCK_WEBHOOK_URL: http://app:8000
     OTEL_RESOURCE_ATTRIBUTES: service.namespace=smart-campaign-composer,deployment.environment.name=local
+    # Without ANTHROPIC_API_KEY the app answers with the built-in mock Claude (llm/mock.go).
+    LLM_DRIVER: ${LLM_DRIVER:-anthropic}
+    # Inside compose every e-mail (temporary passwords) goes to Mailpit, never to a log.
+    MAIL_MAILER: smtp
+    SMTP_HOST: mailpit
+    SMTP_PORT: '1025'
+  volumes:
+    - app-secrets:/var/lib/scc
   depends_on: &app-deps
     postgres:
       condition: service_healthy
     migrate:
       condition: service_completed_successfully
     alloy:
+      condition: service_started
+    mailpit:
       condition: service_started
   restart: unless-stopped
 
@@ -31,10 +50,11 @@ services:
     image: postgres:18.7-alpine3.24
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-campaign}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Local-only defaults (the port is bound to 127.0.0.1); set your own in .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campaign-local}
       POSTGRES_DB: ${POSTGRES_DB:-campaign_composer}
       POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:-dbhub_readonly}
-      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:?set POSTGRES_READONLY_PASSWORD in .env}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:-readonly-local}
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -49,7 +69,8 @@ services:
 
   migrate:
     <<: *app
-    command: ['migrate', '--force']
+    # Migrates, then seeds the fake customers; the seeder skips a database that has them.
+    command: ['migrate', '--force', '--seed']
     depends_on:
       postgres:
         condition: service_healthy
@@ -84,6 +105,14 @@ services:
       OTEL_SERVICE_NAME: scheduler
     healthcheck:
       disable: true
+
+  # Catches every e-mail the app sends (temporary passwords); read them at :8025.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - '127.0.0.1:8025:8025'
+      - '127.0.0.1:1025:1025'
+    restart: unless-stopped
 
   alloy:
     image: grafana/alloy:v1.22.0
@@ -162,6 +191,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  app-secrets:
   postgres-data:
   alloy-data:
   loki-data:
