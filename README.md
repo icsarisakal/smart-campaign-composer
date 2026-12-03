@@ -236,3 +236,5 @@ Ortalama, artış ve düşüş aşamalarını da içerir. Bu hızlarda webhook u
 - [docs/design.md](docs/design.md): bütün tasarım kararları (modüller, veri modeli, DTO'lar, workflow, log stratejisi, Docker).
 - [docs/adr/](docs/adr/README.md): mimari karar kayıtları.
 - `AGENTS.md` ve `CLAUDE.md`: bu repoda çalışan AI ajanları için kurallar.
+- [design-system/smart-campaign-composer/MASTER.md](design-system/smart-campaign-composer/MASTER.md): panelin tasarım sistemi (renk, tipografi, bileşen ve UX kuralları).
+- `.claude/skills/`: projeyle gelen Claude Code skill'leri. UI UX Pro Max (`ui-ux-pro-max`, `design-system`, `ui-styling` ve diğerleri) `npx ui-ux-pro-max-cli@2.15.0 init --ai claude` ile kuruldu; tasarım sistemi bunlarla çıkarıldı.

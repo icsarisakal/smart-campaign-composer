@@ -15,7 +15,7 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
 | Katman | Seçim | Not |
 |---|---|---|
 | Backend | Laravel Go (beta) | Sürüm `go.mod`'da sabit, Go 1.27+. Framework'ün karşılamadığı yer native Go ile kendi paketinde yazılır. |
-| Frontend | Inertia + React + TypeScript + Tailwind | Laravel Go varsayılanı. Ayrı SPA yok. Grafikler recharts ile. |
+| Frontend | Inertia + React + TypeScript + Tailwind | Laravel Go varsayılanı. Ayrı SPA yok. Grafikler recharts ile, ikonlar `lucide-react`. Görsel dil ve UX kuralları `design-system/smart-campaign-composer/MASTER.md`'de; renkler `resources/css/app.css` içindeki anlamsal token'lardır, ortak parçalar `resources/js/components/ui/`'dadır. |
 | Veritabanı | PostgreSQL | |
 | Kuyruk | Laravel Go `database` sürücüsü | Redis yok. |
 | Kampanya akışı | Laravel Go Workflows | Bölüm 7. |
