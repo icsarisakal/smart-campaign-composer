@@ -9,6 +9,9 @@ const (
 	MessageSent      MessageStatus = "sent"
 	MessageDelivered MessageStatus = "delivered"
 	MessageFailed    MessageStatus = "failed"
+	// MessageSkipped is a message dropped at send time: consent withdrawn, the
+	// address suppressed, the frequency cap reached or the campaign cancelled.
+	MessageSkipped MessageStatus = "skipped"
 )
 
 type Message struct {

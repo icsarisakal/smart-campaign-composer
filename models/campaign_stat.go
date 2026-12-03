@@ -12,6 +12,7 @@ type CampaignStat struct {
 	Clicked       int64 `json:"clicked"`
 	Converted     int64 `json:"converted"`
 	Unsubscribed  int64 `json:"unsubscribed"`
+	Skipped       int64 `json:"skipped"`
 }
 
 func (CampaignStat) TableName() string {

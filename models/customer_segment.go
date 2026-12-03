@@ -31,6 +31,8 @@ type CustomerSegment struct {
 	EmailOptIn         bool            `json:"email_opt_in"`
 	LastSMSAt          *time.Time      `json:"last_sms_at" db:"last_sms_at"`
 	LastEmailAt        *time.Time      `json:"last_email_at"`
+	SMSSuppressed      bool            `json:"sms_suppressed" db:"sms_suppressed"`
+	EmailSuppressed    bool            `json:"email_suppressed"`
 }
 
 func (CustomerSegment) TableName() string {

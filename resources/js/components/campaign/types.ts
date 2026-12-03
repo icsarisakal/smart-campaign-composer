@@ -3,7 +3,16 @@ import type { Channel, Preview } from '../SegmentPreview';
 export type Approval = 'pending' | 'approved' | 'rejected';
 export type Part = 'plan' | 'segment' | 'sms' | 'email.A' | 'email.B';
 export type Status = 'draft' | 'scheduled' | 'sent' | 'cancelled';
-export type Stage = 'generating' | 'clarifying' | 'review' | 'scheduled' | 'ready_to_send' | 'failed' | 'cancelled';
+export type Stage =
+    | 'generating'
+    | 'clarifying'
+    | 'review'
+    | 'scheduled'
+    | 'ready_to_send'
+    | 'sending'
+    | 'sent'
+    | 'failed'
+    | 'cancelled';
 
 export interface Campaign {
     id: number;
@@ -97,6 +106,8 @@ export const stageLabels: Record<Stage, string> = {
     review: 'Onay bekliyor',
     scheduled: 'Planlandı',
     ready_to_send: 'Gönderime hazır',
+    sending: 'Gönderiliyor',
+    sent: 'Gönderildi',
     failed: 'Hata',
     cancelled: 'İptal',
 };

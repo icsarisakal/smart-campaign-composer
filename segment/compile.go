@@ -130,10 +130,10 @@ func eventCondition(spec EventSpec, e EventCondition, now time.Time) Query {
 
 func consentFor(ch models.Channel) Query {
 	if ch == models.SMS {
-		return Query{SQL: "(s.sms_opt_in and s.phone is not null)"}
+		return Query{SQL: "(s.sms_opt_in and s.phone is not null and not s.sms_suppressed)"}
 	}
 
-	return Query{SQL: "(s.email_opt_in and s.email is not null)"}
+	return Query{SQL: "(s.email_opt_in and s.email is not null and not s.email_suppressed)"}
 }
 
 func freshFor(ch models.Channel, capDays int, now time.Time) Query {

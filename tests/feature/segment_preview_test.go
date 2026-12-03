@@ -160,6 +160,26 @@ func TestPreviewSplitsTheAudienceByConsentAddressAndFrequencyCap(t *testing.T) {
 	}
 }
 
+func TestPreviewLeavesOutSuppressedAddresses(t *testing.T) {
+	client := tests.New(t)
+	smsCustomer(client, "Ankara", false)
+	bounced := smsCustomer(client, "Ankara", true)
+	suppress(t, client, models.SMS, *bounced.Phone)
+
+	preview := runPreview(t, client, segmentOf(segment.All, []segment.Condition{cityIn(`["Ankara"]`)}, nil, models.SMS, models.Email))
+
+	if preview.Reachable != 2 || *preview.ReachableSMS != 1 || *preview.ReachableEmail != 1 {
+		t.Errorf("reachable %d, sms %d, email %d; want 2, 1 and 1", preview.Reachable, *preview.ReachableSMS, *preview.ReachableEmail)
+	}
+}
+
+func suppress(t *testing.T, client *laraveltest.Client, ch models.Channel, address string) {
+	t.Helper()
+	if err := model.Create(client.Context(), &models.Suppression{Channel: ch, Address: address, Reason: models.SuppressedBounce}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPreviewTreatsNeverOrderedCustomersWithHasOrdered(t *testing.T) {
 	client := tests.New(t)
 	now := client.Now().UTC()

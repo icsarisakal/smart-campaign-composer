@@ -26,6 +26,8 @@ const (
 	StageReview      Stage = "review"
 	StageScheduled   Stage = "scheduled"
 	StageReadyToSend Stage = "ready_to_send"
+	StageSending     Stage = "sending"
+	StageSent        Stage = "sent"
 	StageFailed      Stage = "failed"
 	StageCancelled   Stage = "cancelled"
 )
@@ -44,6 +46,7 @@ type Campaign struct {
 	ScheduledAt      *time.Time               `json:"scheduled_at"`
 	SendingStartedAt *time.Time               `json:"sending_started_at"`
 	SentAt           *time.Time               `json:"sent_at"`
+	SendBatchID      *string                  `json:"send_batch_id"`
 	LastError        *string                  `json:"last_error"`
 	Stage            Stage                    `json:"stage" db:",default"`
 	PlanApproval     Approval                 `json:"plan_approval" db:",default"`
