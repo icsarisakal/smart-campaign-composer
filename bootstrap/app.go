@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -9,6 +11,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/activity"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -50,6 +53,10 @@ func Options() laravel.Options {
 		Listeners: listeners.All,
 		Jobs:      jobs.All,
 		Workflows: workflows.All,
+		Ticks: []laravel.Tick{
+			// Campaign timelines are buffered in each process and written in batches.
+			{Name: "activity.flush", Every: 2 * time.Second, Run: activity.Flush, RunOnShutdown: true},
+		},
 
 		Services: laravel.BuildServices(services.New),
 	}

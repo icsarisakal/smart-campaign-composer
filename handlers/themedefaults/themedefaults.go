@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/audit"
 	"app/models"
 )
 
@@ -22,7 +23,11 @@ func Store(r *web.Request) *web.Response {
 		if _, err := model.Query[models.BrandTheme]().WhereEq("is_default", true).Update(ctx, db.Values{"is_default": false}); err != nil {
 			return err
 		}
-		return model.Update(ctx, &t, db.Values{"is_default": true})
+		if err := model.Update(ctx, &t, db.Values{"is_default": true}); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, audit.Entry{EntityType: audit.BrandTheme, EntityID: t.ID, Action: "default.set", Actor: models.ByUser})
 	})
 	if err != nil {
 		return web.Fail(err)

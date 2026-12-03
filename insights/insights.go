@@ -17,7 +17,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/activity"
 	"app/analytics"
+	"app/audit"
 	"app/campaigns"
 	"app/content"
 	"app/llm"
@@ -80,6 +82,8 @@ func MarkSummarizing(ctx context.Context, id int64) error {
 
 // RecordFailure keeps a failed summary's error on the campaign.
 func RecordFailure(ctx context.Context, id int64, cause error) error {
+	activity.Log(ctx, id, models.BySystem, "summary.failed", "Özet yazılamadı: "+cause.Error(), nil)
+
 	return setStage(ctx, id, models.StageSent, new(cause.Error()))
 }
 
@@ -124,11 +128,24 @@ func Summarize(ctx context.Context, id int64, source models.InsightSource) (mode
 		Metrics:         db.NewJSON(json.RawMessage(metrics)),
 		Source:          source,
 	}
-	if err := model.Create(ctx, &insight); err != nil {
-		return insight, err
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Create(ctx, &insight); err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, audit.Entry{
+			EntityType: audit.Campaign, EntityID: id, Action: "summary.written", Actor: models.ByAI,
+			Diff: map[string]any{"insight_id": insight.ID, "source": source},
+		}); err != nil {
+			return err
+		}
+
+		return setStage(ctx, id, models.StageSent, nil)
+	})
+	if err == nil {
+		activity.Log(ctx, id, models.ByAI, "summary.written", "Claude sonuçları özetledi.", map[string]any{"source": source})
 	}
 
-	return insight, setStage(ctx, id, models.StageSent, nil)
+	return insight, err
 }
 
 // write asks Claude for the summary. A campaign that reached no one has nothing to

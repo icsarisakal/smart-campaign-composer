@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/audit"
 	"app/brand"
 	"app/models"
 )
@@ -180,10 +181,22 @@ func Save(ctx context.Context, t *models.BrandTheme, html, css string, source mo
 		if err := model.Update(ctx, t, db.Values{"html": html, "css": css}); err != nil {
 			return err
 		}
+		revision := models.ThemeRevision{BrandThemeID: t.ID, HTML: html, CSS: css, Source: source, ChatPrompt: prompt}
+		if err := model.Create(ctx, &revision); err != nil {
+			return err
+		}
 
-		return model.Create(ctx, &models.ThemeRevision{
-			BrandThemeID: t.ID, HTML: html, CSS: css, Source: source, ChatPrompt: prompt,
-		})
+		// A chat edit is Claude's work; the revision keeps the HTML and CSS.
+		actor := models.ByUser
+		if source == models.FromChat {
+			actor = models.ByAI
+		}
+		diff := map[string]any{"revision_id": revision.ID, "source": source}
+		if prompt != nil {
+			diff["prompt"] = *prompt
+		}
+
+		return audit.Record(ctx, audit.Entry{EntityType: audit.BrandTheme, EntityID: t.ID, Action: "edited", Actor: actor, Diff: diff})
 	})
 }
 

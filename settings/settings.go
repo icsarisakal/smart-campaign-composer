@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/audit"
 	"app/models"
 )
 
@@ -33,13 +34,29 @@ func Load[T any](ctx context.Context, key string, defaults T) (T, error) {
 	return value, nil
 }
 
+// Save stores value under key and records the change in the audit log. Settings
+// are changed from the settings panels, so the actor is the marketer.
 func Save[T any](ctx context.Context, key string, value T) error {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
 
-	_, err = model.Upsert(ctx, []models.Setting{{ID: key, Value: db.NewJSON(json.RawMessage(encoded))}}, []string{"key"}, "value")
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		var previous any
+		if stored, err := model.Find[models.Setting](ctx, key); err == nil {
+			previous = stored.Value.V
+		} else if !db.IsNotFound(err) {
+			return err
+		}
 
-	return err
+		if _, err := model.Upsert(ctx, []models.Setting{{ID: key, Value: db.NewJSON(json.RawMessage(encoded))}}, []string{"key"}, "value"); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, audit.Entry{
+			EntityType: audit.Settings, Action: key + ".changed", Actor: models.ByUser,
+			Diff: map[string]any{key: audit.Change(previous, json.RawMessage(encoded))},
+		})
+	})
 }

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
+	"app/audit"
 	"app/brand"
 	"app/content"
 	"app/models"
@@ -111,9 +112,15 @@ func Approve(ctx context.Context, id int64, at time.Time) ([]string, error) {
 			at = now
 		}
 
-		return model.Update(ctx, &c, db.Values{
+		if err := model.Update(ctx, &c, db.Values{
 			"status": models.Scheduled, "stage": models.StageScheduled, "scheduled_at": at, "last_error": nil,
-		})
+		}); err != nil {
+			return err
+		}
+
+		return journal(ctx, id, models.ByUser, "scheduled",
+			map[string]any{"status": audit.Change(models.Draft, models.Scheduled), "scheduled_at": at},
+			"Onaylandı ve "+istanbul(at)+" için planlandı.")
 	})
 
 	return missing, err
@@ -140,7 +147,26 @@ func Reschedule(ctx context.Context, id int64, at time.Time) error {
 		at = now
 	}
 
-	return model.Update(ctx, &c, db.Values{"scheduled_at": at})
+	previous := c.ScheduledAt
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Update(ctx, &c, db.Values{"scheduled_at": at}); err != nil {
+			return err
+		}
+
+		return journal(ctx, id, models.ByUser, "rescheduled",
+			map[string]any{"scheduled_at": audit.Change(previous, at)}, "Gönderim zamanı "+istanbul(at)+" oldu.")
+	})
+}
+
+// istanbul formats t as the marketer reads it.
+func istanbul(t time.Time) string {
+	location, err := time.LoadLocation("Europe/Istanbul")
+	if err != nil {
+		return t.UTC().Format("02.01.2006 15:04 UTC")
+	}
+
+	return t.In(location).Format("02.01.2006 15:04")
 }
 
 // Revert takes a scheduled campaign back to draft, unless sending has started, and
@@ -166,10 +192,13 @@ func Revert(ctx context.Context, id int64) (bool, error) {
 		}); err != nil {
 			return err
 		}
-		_, err = model.Query[models.CampaignContent]().WhereEq("campaign_id", id).Update(ctx, db.Values{"approval": models.Pending})
-		reverted = err == nil
+		if _, err := model.Query[models.CampaignContent]().WhereEq("campaign_id", id).Update(ctx, db.Values{"approval": models.Pending}); err != nil {
+			return err
+		}
+		reverted = true
 
-		return err
+		return journal(ctx, id, models.ByUser, "reverted", map[string]any{"status": audit.Change(models.Scheduled, models.Draft)},
+			"Taslağa geri alındı; bütün parçalar yeniden onay bekliyor.")
 	})
 
 	return reverted, err
@@ -182,7 +211,11 @@ func OpenReview(ctx context.Context, id int64) error {
 
 // MarkFailed records a workflow that failed for good. The campaign stays a draft.
 func MarkFailed(ctx context.Context, id int64, cause error) error {
-	return setStage(ctx, id, models.StageFailed, new(cause.Error()))
+	if err := setStage(ctx, id, models.StageFailed, new(cause.Error())); err != nil {
+		return err
+	}
+
+	return journal(ctx, id, models.BySystem, "failed", map[string]any{"error": cause.Error()}, "İşlem başarısız oldu: "+cause.Error())
 }
 
 // RecordError keeps a failed regeneration's error on the campaign and reopens review.
@@ -225,13 +258,18 @@ func Cancel(ctx context.Context, id int64) error {
 		}
 		batch = c.SendBatchID
 
+		previous := c.Status
 		if err := model.Update(ctx, &c, db.Values{"status": models.Cancelled, "stage": models.StageCancelled}); err != nil {
 			return err
 		}
-		_, err = model.Query[models.Message]().WhereEq("campaign_id", id).WhereEq("status", models.MessageQueued).
+		skipped, err := model.Query[models.Message]().WhereEq("campaign_id", id).WhereEq("status", models.MessageQueued).
 			Update(ctx, db.Values{"status": models.MessageSkipped, "error": CancelledReason})
+		if err != nil {
+			return err
+		}
 
-		return err
+		return journal(ctx, id, models.ByUser, "cancelled",
+			map[string]any{"status": audit.Change(previous, models.Cancelled), "skipped_messages": skipped}, "Kampanya iptal edildi.")
 	})
 	if err != nil || batch == nil {
 		return err
@@ -247,28 +285,51 @@ func SetApproval(ctx context.Context, id int64, part Part, approval models.Appro
 		return err
 	}
 
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		previous, err := setApproval(ctx, c, part, approval)
+		if err != nil || previous == approval {
+			return err
+		}
+
+		return journal(ctx, id, models.ByUser, "approval.changed",
+			map[string]any{"part": part, "approval": audit.Change(previous, approval)},
+			fmt.Sprintf("%s: %s.", label(part), approvalLabels[approval]))
+	})
+}
+
+var approvalLabels = map[models.Approval]string{
+	models.Approved: "onaylandı",
+	models.Rejected: "reddedildi",
+	models.Pending:  "onay bekliyor",
+}
+
+func setApproval(ctx context.Context, c models.Campaign, part Part, approval models.Approval) (models.Approval, error) {
 	switch part {
 	case PartPlan:
-		return model.Update(ctx, &c, db.Values{"plan_approval": approval})
+		previous := c.PlanApproval
+		return previous, model.Update(ctx, &c, db.Values{"plan_approval": approval})
 	case PartSegment:
 		if approval == models.Approved && c.SegmentStale {
-			return fmt.Errorf("the segment was built from an older plan; regenerate or edit it first")
+			return "", fmt.Errorf("the segment was built from an older plan; regenerate or edit it first")
 		}
-		return model.Update(ctx, &c, db.Values{"segment_approval": approval})
+		previous := c.SegmentApproval
+		return previous, model.Update(ctx, &c, db.Values{"segment_approval": approval})
 	}
 
-	stored, err := contentFor(ctx, id, part)
+	stored, err := contentFor(ctx, c.ID, part)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if stored == nil {
-		return fmt.Errorf("%s has no content yet", part)
+		return "", fmt.Errorf("%s has no content yet", part)
 	}
 	if approval == models.Approved && stored.Stale {
-		return fmt.Errorf("%s was written for an older plan; regenerate or edit it first", part)
+		return "", fmt.Errorf("%s was written for an older plan; regenerate or edit it first", part)
 	}
 
-	return model.Update(ctx, stored, db.Values{"approval": approval})
+	previous := stored.Approval
+
+	return previous, model.Update(ctx, stored, db.Values{"approval": approval})
 }
 
 // UpdatePlan saves the marketer's edit of the plan. Like a regeneration, it marks the
@@ -282,7 +343,7 @@ func UpdatePlan(ctx context.Context, id int64, plan planning.Plan) ([]string, er
 		return problems, nil
 	}
 
-	if err := savePlan(ctx, &c, plan, true); err != nil {
+	if err := savePlan(ctx, &c, plan, true, models.ByUser, ""); err != nil {
 		return nil, err
 	}
 
@@ -307,7 +368,7 @@ func UpdateSegment(ctx context.Context, id int64, def segment.Definition) ([]str
 		return problems, nil
 	}
 
-	return nil, storeSegment(ctx, &c, plan, catalog, def)
+	return nil, storeSegment(ctx, &c, plan, catalog, def, models.ByUser, "")
 }
 
 // UpdateSMS saves the marketer's edit of the SMS body.
@@ -328,9 +389,7 @@ func UpdateSMS(ctx context.Context, id int64, body string) ([]string, error) {
 		return problems, nil
 	}
 
-	_, err = content.StoreSMS(ctx, c.ID, content.MeasureSMS(body, b.SMSOptOut, audience))
-
-	return nil, err
+	return nil, storeSMS(ctx, c.ID, content.MeasureSMS(body, b.SMSOptOut, audience), models.ByUser, "")
 }
 
 // UpdateEmail saves the marketer's edit of an e-mail variant and renders it again.
@@ -347,7 +406,7 @@ func UpdateEmail(ctx context.Context, id int64, variant models.Variant, blocks c
 		return problems, nil
 	}
 
-	return nil, storeEmail(ctx, c, b, variant, blocks)
+	return nil, storeEmail(ctx, c, b, variant, blocks, models.ByUser, "")
 }
 
 // ErrNoQuestions rejects answers when Claude is not waiting for any.
@@ -374,7 +433,12 @@ func SaveAnswers(ctx context.Context, id int64, answers []planning.Answer) (int,
 			return err
 		}
 
-		return model.Update(ctx, &c, db.Values{"clarifications": db.NewJSON(json.RawMessage(encoded)), "stage": models.StageGenerating})
+		if err := model.Update(ctx, &c, db.Values{"clarifications": db.NewJSON(json.RawMessage(encoded)), "stage": models.StageGenerating}); err != nil {
+			return err
+		}
+
+		return journal(ctx, id, models.ByUser, "plan.answered", map[string]any{"round": round, "answers": answers},
+			"Claude'un soruları cevaplandı.")
 	})
 
 	return round, err

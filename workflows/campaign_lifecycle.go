@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/workflow"
 
 	"app/campaigns"
@@ -135,7 +136,9 @@ func (c CampaignLifecycle) build(run *workflow.Run, plan planning.Plan) error {
 	var tasks []*workflow.Task[bool]
 	for _, part := range campaigns.ContentParts(plan) {
 		tasks = append(tasks, run.Go("content."+string(part), func(ctx context.Context) (bool, error) {
-			return true, stepError(writeContent(ctx, c.CampaignID, part, ""))
+			// The parts write in transactions of their own; where the run itself is in
+			// one, as in tests, their queries must take turns.
+			return true, stepError(writeContent(db.Concurrent(ctx), c.CampaignID, part, ""))
 		}, generation...))
 	}
 	for _, task := range tasks {

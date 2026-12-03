@@ -58,7 +58,13 @@ func Create(ctx context.Context, brief string) (models.Campaign, error) {
 		Channels:     db.NewJSON([]models.Channel{}),
 		BrandThemeID: &t.ID,
 	}
-	err = model.Create(ctx, &c)
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Create(ctx, &c); err != nil {
+			return err
+		}
+
+		return journal(ctx, c.ID, models.ByUser, "created", map[string]any{"brief": brief}, "Kampanya brief'ten oluşturuldu.")
+	})
 
 	return c, err
 }

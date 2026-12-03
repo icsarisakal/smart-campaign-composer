@@ -42,8 +42,9 @@ func Start(ctx context.Context, id int64) (Started, error) {
 		}
 
 		now := date.Now(ctx)
+		first := c.SendingStartedAt == nil
 		values := db.Values{"stage": models.StageSending, "last_error": nil}
-		if c.SendingStartedAt == nil {
+		if first {
 			values["sending_started_at"] = now
 		}
 		if err := model.Update(ctx, &c, values); err != nil {
@@ -54,8 +55,18 @@ func Start(ctx context.Context, id int64) (Started, error) {
 			return Started{}, err
 		}
 		count, err := model.Query[models.Message]().WhereEq("campaign_id", id).Count(ctx)
+		if err != nil {
+			return Started{}, err
+		}
 
-		return Started{Proceed: true, Messages: int64(count)}, err
+		if first {
+			if err := journal(ctx, id, "sending.started", map[string]any{"messages": count},
+				fmt.Sprintf("Gönderim başladı: %d mesaj.", count)); err != nil {
+				return Started{}, err
+			}
+		}
+
+		return Started{Proceed: true, Messages: int64(count)}, nil
 	})
 }
 

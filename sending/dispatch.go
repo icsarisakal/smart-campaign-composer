@@ -11,6 +11,8 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/workflow"
 
+	"app/activity"
+	"app/audit"
 	"app/delivery"
 	"app/models"
 )
@@ -84,9 +86,35 @@ func Complete(ctx context.Context, id int64) error {
 		if err != nil || c.Status != models.Scheduled {
 			return err
 		}
+		if err := model.Update(ctx, &c, db.Values{"status": models.Sent, "stage": models.StageSent, "sent_at": date.Now(ctx)}); err != nil {
+			return err
+		}
 
-		return model.Update(ctx, &c, db.Values{"status": models.Sent, "stage": models.StageSent, "sent_at": date.Now(ctx)})
+		type outcome struct {
+			Sent, Failed, Skipped int64
+		}
+		o, err := db.SelectOne[outcome](ctx, `select
+				count(*) filter (where status in ('sent', 'delivered')) as sent,
+				count(*) filter (where status = 'failed') as failed,
+				count(*) filter (where status = 'skipped') as skipped
+			from messages where campaign_id = ?`, id)
+		if err != nil {
+			return err
+		}
+
+		return journal(ctx, id, "sent", map[string]any{"sent": o.Sent, "failed": o.Failed, "skipped": o.Skipped},
+			fmt.Sprintf("Gönderim bitti: %d gönderildi, %d başarısız, %d atlandı.", o.Sent, o.Failed, o.Skipped))
 	})
+}
+
+// journal records a step of sending, done by the application on its own.
+func journal(ctx context.Context, id int64, action string, diff map[string]any, line string) error {
+	if err := audit.Record(ctx, audit.Entry{EntityType: audit.Campaign, EntityID: id, Action: action, Actor: models.BySystem, Diff: diff}); err != nil {
+		return err
+	}
+	activity.Log(ctx, id, models.BySystem, action, line, diff)
+
+	return nil
 }
 
 // SendFinished is the send batch's callback: it wakes the campaign's run.

@@ -2,6 +2,7 @@
 package themes
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/audit"
 	"app/content"
 	"app/models"
 	"app/services"
@@ -61,11 +63,21 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	t := models.BrandTheme{Name: form.Name, HTML: base.HTML, CSS: base.CSS}
-	if err := model.Create(r, &t); err != nil {
-		return web.Fail(err)
-	}
-	note := "\"" + base.Name + "\" temasından kopyalandı"
-	if err := model.Create(r, &models.ThemeRevision{BrandThemeID: t.ID, HTML: t.HTML, CSS: t.CSS, Source: models.FromManual, ChatPrompt: &note}); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Create(ctx, &t); err != nil {
+			return err
+		}
+		note := "\"" + base.Name + "\" temasından kopyalandı"
+		if err := model.Create(ctx, &models.ThemeRevision{BrandThemeID: t.ID, HTML: t.HTML, CSS: t.CSS, Source: models.FromManual, ChatPrompt: &note}); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, audit.Entry{
+			EntityType: audit.BrandTheme, EntityID: t.ID, Action: "created", Actor: models.ByUser,
+			Diff: map[string]any{"name": t.Name, "copied_from": base.ID},
+		})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

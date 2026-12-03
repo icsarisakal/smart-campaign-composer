@@ -8,6 +8,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/activity"
 	"app/delivery"
 	"app/llm"
 	"app/models"
@@ -19,6 +20,8 @@ type Services struct {
 	// SummaryWindow is how long after sending a campaign's results are summarised
 	// on their own (SUMMARY_WINDOW, a Go duration such as 48h).
 	SummaryWindow time.Duration
+	// Activity buffers this process's campaign timeline lines until the next flush.
+	Activity *activity.Buffer
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -26,6 +29,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		LLM:           newLLM(env),
 		Delivery:      newDelivery(env),
 		SummaryWindow: env.Value("SUMMARY_WINDOW", 48*time.Hour, time.ParseDuration),
+		Activity:      &activity.Buffer{},
 	}
 }
 
@@ -33,6 +37,12 @@ func New(env *config.Env, app *laravel.App) Services {
 // this one.
 func (s *Services) DeliveryService() *delivery.Service {
 	return s.Delivery
+}
+
+// ActivityBuffer lets the activity package reach its buffer without importing this
+// one.
+func (s *Services) ActivityBuffer() *activity.Buffer {
+	return s.Activity
 }
 
 func From(ctx context.Context) *Services {

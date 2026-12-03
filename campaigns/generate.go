@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/audit"
 	"app/brand"
 	"app/content"
 	"app/models"
@@ -55,17 +56,28 @@ func Plan(ctx context.Context, id int64, feedback string) (planning.Result, erro
 			return result, err
 		}
 
-		return result, model.Update(ctx, &c, db.Values{"clarifications": db.NewJSON(json.RawMessage(encoded)), "stage": models.StageClarifying})
+		return result, db.Transaction(ctx, func(ctx context.Context) error {
+			if err := model.Update(ctx, &c, db.Values{"clarifications": db.NewJSON(json.RawMessage(encoded)), "stage": models.StageClarifying}); err != nil {
+				return err
+			}
+
+			return journal(ctx, c.ID, models.ByAI, "plan.questions",
+				map[string]any{"round": len(rounds) - 1, "questions": result.Questions},
+				fmt.Sprintf("Claude plan için %d soru sordu.", len(result.Questions)))
+		})
 	}
 
-	return result, savePlan(ctx, &c, *result.Plan, regenerating)
+	return result, savePlan(ctx, &c, *result.Plan, regenerating, models.ByAI, feedback)
 }
 
-func savePlan(ctx context.Context, c *models.Campaign, plan planning.Plan, regenerating bool) error {
+// savePlan stores a plan written by Claude or edited by the marketer (actor).
+func savePlan(ctx context.Context, c *models.Campaign, plan planning.Plan, regenerating bool, actor models.Actor, feedback string) error {
 	stored, err := mapOf(plan)
 	if err != nil {
 		return err
 	}
+	previous := c.Plan
+	version := c.PlanVersion + 1
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Update(ctx, c, db.Values{
@@ -77,6 +89,17 @@ func savePlan(ctx context.Context, c *models.Campaign, plan planning.Plan, regen
 			"plan_approval": models.Pending,
 			"stage":         models.StageGenerating,
 		}); err != nil {
+			return err
+		}
+
+		action, line, diff := "plan.generated", fmt.Sprintf("Claude planı yazdı (sürüm %d).", version), map[string]any{"plan_version": version}
+		if actor == models.ByUser {
+			action, line, diff["plan"] = "plan.edited", fmt.Sprintf("Plan elle düzenlendi (sürüm %d).", version), audit.Change(previous, stored)
+		}
+		if feedback != "" {
+			diff["feedback"] = feedback
+		}
+		if err := journal(ctx, c.ID, actor, action, diff, line); err != nil {
 			return err
 		}
 		if !regenerating {
@@ -126,20 +149,24 @@ func Segment(ctx context.Context, id int64, feedback string) error {
 		return err
 	}
 
-	return storeSegment(ctx, &c, plan, catalog, def)
+	return storeSegment(ctx, &c, plan, catalog, def, models.ByAI, feedback)
 }
 
-func storeSegment(ctx context.Context, c *models.Campaign, plan planning.Plan, catalog segment.Catalog, def segment.Definition) error {
+// storeSegment stores a definition written by Claude or edited by the marketer
+// (actor).
+func storeSegment(ctx context.Context, c *models.Campaign, plan planning.Plan, catalog segment.Catalog, def segment.Definition, actor models.Actor, feedback string) error {
 	stored, err := mapOf(def)
 	if err != nil {
 		return err
 	}
 
+	var previous any
 	s := models.Segment{Name: plan.Name, Definition: db.NewJSON(stored)}
 	if c.SegmentID != nil {
 		if s, err = model.Find[models.Segment](ctx, *c.SegmentID); err != nil {
 			return err
 		}
+		previous = s.Definition.V
 		err = model.Update(ctx, &s, db.Values{"name": plan.Name, "definition": db.NewJSON(stored)})
 	} else {
 		err = model.Create(ctx, &s)
@@ -152,6 +179,23 @@ func storeSegment(ctx context.Context, c *models.Campaign, plan planning.Plan, c
 	}
 
 	if err := model.Update(ctx, c, db.Values{"segment_id": s.ID, "segment_approval": models.Pending, "segment_stale": false}); err != nil {
+		return err
+	}
+
+	reachable := int64(0)
+	if s.EstimatedSize != nil {
+		reachable = *s.EstimatedSize
+	}
+	action, diff := "segment.generated", map[string]any{"segment_id": s.ID, "reachable": reachable}
+	line := fmt.Sprintf("Claude segmenti yazdı: %d ulaşılabilir kişi.", reachable)
+	if actor == models.ByUser {
+		action, diff["definition"] = "segment.edited", audit.Change(previous, stored)
+		line = fmt.Sprintf("Segment elle düzenlendi: %d ulaşılabilir kişi.", reachable)
+	}
+	if feedback != "" {
+		diff["feedback"] = feedback
+	}
+	if err := journal(ctx, c.ID, actor, action, diff, line); err != nil {
 		return err
 	}
 
@@ -211,9 +255,44 @@ func SMS(ctx context.Context, id int64, feedback string) error {
 	if err != nil {
 		return err
 	}
-	_, err = content.StoreSMS(ctx, c.ID, message)
 
-	return err
+	return storeSMS(ctx, c.ID, message, models.ByAI, feedback)
+}
+
+// storeSMS stores an SMS written by Claude or edited by the marketer (actor).
+func storeSMS(ctx context.Context, campaignID int64, message content.SMS, actor models.Actor, feedback string) error {
+	previous, err := contentFor(ctx, campaignID, PartSMS)
+	if err != nil {
+		return err
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		stored, err := content.StoreSMS(ctx, campaignID, message)
+		if err != nil {
+			return err
+		}
+		var old *string
+		if previous != nil {
+			old = previous.BodyText
+		}
+
+		return journalContent(ctx, campaignID, PartSMS, stored.Version, actor, feedback, audit.Change(old, message.Body))
+	})
+}
+
+// journalContent records a content part written by Claude or edited by the marketer.
+func journalContent(ctx context.Context, campaignID int64, part Part, version int64, actor models.Actor, feedback string, change map[string]any) error {
+	action, diff := "content.generated", map[string]any{"part": part, "version": version}
+	line := fmt.Sprintf("Claude %s içeriğini yazdı (sürüm %d).", label(part), version)
+	if actor == models.ByUser {
+		action, diff["content"] = "content.edited", change
+		line = fmt.Sprintf("%s içeriği elle düzenlendi (sürüm %d).", label(part), version)
+	}
+	if feedback != "" {
+		diff["feedback"] = feedback
+	}
+
+	return journal(ctx, campaignID, actor, action, diff, line)
 }
 
 func smsAudience(ctx context.Context, c models.Campaign) (sms.Audience, error) {
@@ -264,10 +343,12 @@ func Email(ctx context.Context, id int64, variant models.Variant, feedback strin
 		return err
 	}
 
-	return storeEmail(ctx, c, b, variant, blocks)
+	return storeEmail(ctx, c, b, variant, blocks, models.ByAI, feedback)
 }
 
-func storeEmail(ctx context.Context, c models.Campaign, b brand.Settings, variant models.Variant, blocks content.EmailBlocks) error {
+// storeEmail renders and stores an e-mail variant written by Claude or edited by the
+// marketer (actor).
+func storeEmail(ctx context.Context, c models.Campaign, b brand.Settings, variant models.Variant, blocks content.EmailBlocks, actor models.Actor, feedback string) error {
 	t, err := themeOf(ctx, c)
 	if err != nil {
 		return err
@@ -276,9 +357,29 @@ func storeEmail(ctx context.Context, c models.Campaign, b brand.Settings, varian
 	if err != nil {
 		return err
 	}
-	_, err = content.StoreEmail(ctx, c.ID, variant, email)
+	part := PartEmailA
+	if variant == models.VariantB {
+		part = PartEmailB
+	}
+	previous, err := contentFor(ctx, c.ID, part)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		stored, err := content.StoreEmail(ctx, c.ID, variant, email)
+		if err != nil {
+			return err
+		}
+		var old any
+		if previous != nil {
+			if blocks, err := content.BlocksOf(*previous); err == nil {
+				old = blocks
+			}
+		}
+
+		return journalContent(ctx, c.ID, part, stored.Version, actor, feedback, audit.Change(old, blocks))
+	})
 }
 
 func themeOf(ctx context.Context, c models.Campaign) (models.BrandTheme, error) {
