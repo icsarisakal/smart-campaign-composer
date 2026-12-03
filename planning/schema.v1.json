@@ -1,0 +1,54 @@
+{
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["status", "questions", "plan"],
+    "properties": {
+        "status": { "type": "string", "enum": ["ready", "needs_clarification"] },
+        "questions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "question", "reason"],
+                "properties": {
+                    "id": { "type": "string" },
+                    "question": { "type": "string" },
+                    "reason": { "type": "string" }
+                }
+            }
+        },
+        "plan": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/plan" }] }
+    },
+    "$defs": {
+        "plan": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "objective",
+                "channels",
+                "audience_description",
+                "key_message",
+                "tone",
+                "offer",
+                "timing_hint",
+                "ab_test",
+                "language",
+                "constraints"
+            ],
+            "properties": {
+                "name": { "type": "string" },
+                "objective": { "type": "string" },
+                "channels": { "type": "array", "items": { "type": "string", "enum": ["sms", "email"] } },
+                "audience_description": { "type": "string" },
+                "key_message": { "type": "string" },
+                "tone": { "type": "string" },
+                "offer": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+                "timing_hint": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+                "ab_test": { "type": "boolean" },
+                "language": { "type": "string", "enum": ["tr", "en"] },
+                "constraints": { "type": "array", "items": { "type": "string" } }
+            }
+        }
+    }
+}
