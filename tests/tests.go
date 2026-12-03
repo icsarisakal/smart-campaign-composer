@@ -16,6 +16,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",
+			"DELIVERY_DRIVER":      "fake",
 			"FEATURE_STORE":        "memory",
 			"INERTIA_SSR":          "false",
 			"LLM_DRIVER":           "fake",

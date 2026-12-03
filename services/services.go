@@ -2,20 +2,29 @@ package services
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/delivery"
 	"app/llm"
 )
 
 type Services struct {
-	LLM *llm.Service
+	LLM      *llm.Service
+	Delivery *delivery.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	return Services{LLM: newLLM(env)}
+	return Services{LLM: newLLM(env), Delivery: newDelivery(env)}
+}
+
+// DeliveryService lets the delivery package reach its service without importing
+// this one.
+func (s *Services) DeliveryService() *delivery.Service {
+	return s.Delivery
 }
 
 func From(ctx context.Context) *Services {
@@ -50,4 +59,37 @@ func newLLM(env *config.Env) *llm.Service {
 	}
 
 	return &llm.Service{Client: client, Defaults: defaults}
+}
+
+// newDelivery sends through the mock provider, or the recording fake when
+// DELIVERY_DRIVER=fake (tests). The send rates and the chunk size come from the
+// environment; WEBHOOK_SECRET signs the providers' event webhooks.
+func newDelivery(env *config.Env) *delivery.Service {
+	service := &delivery.Service{
+		Limits: delivery.Limits{
+			SMS:   env.Int("SEND_SMS_PER_SECOND", 50),
+			Email: env.Int("SEND_EMAIL_PER_SECOND", 100),
+		},
+		ChunkSize:     env.Int("SEND_CHUNK_SIZE", 1000),
+		WebhookSecret: env.String("WEBHOOK_SECRET", ""),
+	}
+
+	if env.String("DELIVERY_DRIVER", "mock") == "fake" {
+		fake := delivery.NewFake()
+		service.SMS, service.Email = fake, fake
+
+		return service
+	}
+
+	mock := &delivery.Mock{
+		PermanentErrorRate: env.Value("MOCK_PERMANENT_ERROR_RATE", 0.01, parseRate),
+		TransientErrorRate: env.Value("MOCK_TRANSIENT_ERROR_RATE", 0.002, parseRate),
+	}
+	service.SMS, service.Email = mock, mock
+
+	return service
+}
+
+func parseRate(value string) (float64, error) {
+	return strconv.ParseFloat(value, 64)
 }
