@@ -15,7 +15,7 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
 | Katman | Seçim | Not |
 |---|---|---|
 | Backend | Laravel Go (beta) | Sürüm `go.mod`'da sabit, Go 1.27+. Framework'ün karşılamadığı yer native Go ile kendi paketinde yazılır. |
-| Frontend | Inertia + React + TypeScript + Tailwind | Laravel Go varsayılanı. Ayrı SPA yok. |
+| Frontend | Inertia + React + TypeScript + Tailwind | Laravel Go varsayılanı. Ayrı SPA yok. Grafikler recharts ile. |
 | Veritabanı | PostgreSQL | |
 | Kuyruk | Laravel Go `database` sürücüsü | Redis yok. |
 | Kampanya akışı | Laravel Go Workflows | Bölüm 7. |
@@ -70,8 +70,17 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
      `MOCK_SMS_EVENTS` / `MOCK_EMAIL_EVENTS` (`delivered=0.95,clicked=0.08` biçimi) oranları, `MOCK_EVENTS=false` olayları kapatır. Worker webhook'a `MOCK_WEBHOOK_URL` ile ulaşır (compose'da `http://app:8000`).
    - **Hız ve parça:** SMS 50/sn, e-posta 100/sn, job başına 1.000 mesaj (`SEND_SMS_PER_SECOND`, `SEND_EMAIL_PER_SECOND`, `SEND_CHUNK_SIZE`). Hız sınırı bütün worker'lar için ortaktır (`rate.Attempt`, anahtar `provider:<kanal>`, cache'te). Gönderim süresini en çok bu belirler: 1.600 SMS yaklaşık 32 sn.
    - **Webhook'lar** (`POST /api/webhooks/{sms,email}`, `handlers/deliveryevents`): `X-Signature` gövdenin `WEBHOOK_SECRET` ile HMAC-SHA256'sıdır (hex); yanlışsa ya da secret boşsa 401. Gövde `{provider_event_id, provider_message_id, event, occurred_at, data}`. Olay `message_events`'e `provider_event_id` unique olarak yazılır; aynı olay ikinci kez sayılmaz (`duplicate`). Bilinmeyen mesaj 404 döner, sağlayıcı tekrar dener. Etkiler (`sending.Record`, aynı transaction): delivered → mesaj `delivered`; failed → `failed` ve nedeni `error`'a, `data.permanent` ise adres `suppressions`'a (reason `bounce`); unsubscribed → müşterinin o kanaldaki izni `opt_out`, kaynak `form`; converted → tutar `payload`'da (analitik 8. adımda).
-9. **Analitik:** Canlı yayın yok. Veri sayfa açılınca ya da yenilenince güncel gelir. Hem dashboard'dan hem kampanya detayından görüntülenir.
-10. **AI Sonuç Özeti:** Ölçüm penceresi (**48 saat**) dolunca ya da kullanıcı "Şimdi özetle" deyince Claude sonuçları yorumlar ve sonraki kampanya için öneri yazar.
+9. **Analitik** (`analytics`): Canlı yayın yok. Veri sayfa açılınca ya da yenilenince güncel gelir; hiçbir şey önceden hesaplanmaz, sorgular `messages` ve `message_events`'i okur. Hem dashboard'dan hem kampanya detayından görüntülenir.
+   - **Huni** (kanal ve varyant başına): mesaj, atlandı, gönderildi (sağlayıcının kabul ettiği, `provider_msg_id` dolu), iletildi, başarısız; olaylardan tekil mesaj sayısıyla açıldı, tıklandı, dönüşüm, abonelikten çıktı; dönüşüm olaylarının `payload.amount` toplamı gelir (TRY). Oranlar 0–1 arası: iletim gönderilenlere, diğerleri iletilenlere göre. Açılma yalnızca e-postada; toplamın açılma oranı e-postanınkidir.
+   - **A/B testi:** e-posta varyantları tık ve dönüşüm oranında iki oranlı z-testiyle karşılaştırılır. Kazanan yalnızca p < 0,05 ve her varyantta en az 100 iletim varsa ilan edilir; aksi halde "henüz belirsiz". Sonuç Claude'a da verilir.
+   - **Zaman çizelgesi:** gönderim başlangıcından şimdiye kadarki olaylar, aralık 72 noktaya sığacak en küçük kova (1 dk, 5 dk, 15 dk, 1 sa, 6 sa, 1 gün, 1 hafta) ile `date_bin` üzerinden sayılır; boş kovalar sıfırla doldurulur.
+   - **Kampanya sayfası:** gönderim bitince özet kartı, temel oranlar, kanal/varyant hunisi, A/B kartı ve iletim/etkileşim çizgileri gösterilir. Gönderim sürerken yalnızca gönderim paneli var.
+   - **Dashboard** (`/dashboard`, ana sayfa): son 7/30/90 günde gönderilen kampanyaların toplamı ve oranları, İstanbul gününe göre günlük gönderim, iletim, tık, dönüşüm ve gelir, kanal karşılaştırması, son 20 kampanyanın toplamları.
+   - **Grafikler:** recharts; tek eksen, 2 px çizgiler, tooltip, iki ve daha fazla seride legend. Renkler doğrulanmış kategorik paletin ilk slotları, sabit sırayla (`resources/js/components/charts/format.ts`). Farklı ölçekteki ölçüler (adet ve TL) ayrı grafiklerde.
+10. **AI Sonuç Özeti** (`insights`): Ölçüm penceresi (**48 saat**, `SUMMARY_WINDOW`) dolunca ya da kullanıcı "Şimdi özetle" deyince Claude sonuçları yorumlar ve sonraki kampanya için öneri yazar.
+    - `summary@v1`: girdi planı, gönderilen içeriği (SMS metni, varyantların konu ve başlığı), huniyi, A/B testini, son 90 günde gönderilen diğer kampanyaların kanal toplamlarını (kıyas) ve pencerenin ne kadarının geçtiğini JSON olarak verir. Çıktı Türkçe: en çok 900 karakterlik özet, 2–4 bulgu (≤ 160), 2–4 öneri (`title` ≤ 80, `detail` ≤ 400, `area`: audience | content | timing | channel | offer | ab_test). Prompt yalnızca verilen rakamların kullanılmasını, kazanan yokken varyant üstünlüğü iddia edilmemesini ve pencere dolmadan yazılan özetin ön değerlendirme olarak belirtilmesini ister.
+    - Her özet `campaign_insights`'a yeni satırdır; yazıldığı rakamlar `metrics`'te saklanır. Sağlayıcıya ulaşan mesajı olmayan kampanyaya Claude çağrılmadan sabit bir not yazılır.
+    - İlk özet (pencere ya da "Şimdi özetle") workflow'u bitirir. Sonra "Yeniden özetle" kuyruğa `insights.SummarizeCampaign` koyar; ekranda en yeni özet ve öncekiler görünür. Claude yazarken aşama `summarizing`'dir ve sayfa yoklar.
 
 Kapsam dışı: kimlik doğrulama ve roller (tek kullanıcı), gerçek SMS/e-posta sağlayıcıları, görsel segment builder (JSON düzenleme yeterli), WebSocket/SSE.
 
@@ -100,7 +109,7 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 
 **AI ve kayıt**
 - `ai_generations` → campaigns: step (plan|segment|content|theme|summary), prompt_version, model, request, response, input_tokens, output_tokens, cost_usd, status
-- `campaign_insights` → campaigns: summary, recommendations (jsonb)
+- `campaign_insights` → campaigns: summary, highlights (jsonb), recommendations (jsonb), metrics (jsonb, özetin yazıldığı rakamlar), source (window|manual)
 - `audit_logs`: entity_type, entity_id, action, actor (user|system|ai), diff (jsonb). Append-only.
 - `activity_logs`: aylık partition.
 
@@ -169,9 +178,9 @@ Taslak / Planlandı / gönderim sırası ──▶ İptal
 
 ## 7. Kampanya workflow'u: `campaigns.lifecycle`
 
-Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce` anahtarı `campaigns.<id>`). İş durumunu `campaigns.status` (draft/scheduled/sent/cancelled), ekrandaki aşamayı `campaigns.stage` (generating, clarifying, review, scheduled, sending, sent, failed, cancelled; `ready_to_send` yalnızca 7. adımdan önce biten eski run'larda kalır) tutar. Parça onayları `campaigns.plan_approval`, `campaigns.segment_approval` ve `campaign_contents.approval`'dadır.
+Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce` anahtarı `campaigns.<id>`). İş durumunu `campaigns.status` (draft/scheduled/sent/cancelled), ekrandaki aşamayı `campaigns.stage` (generating, clarifying, review, scheduled, sending, sent, summarizing, failed, cancelled; `ready_to_send` yalnızca 7. adımdan önce biten eski run'larda kalır) tutar. Parça onayları `campaigns.plan_approval`, `campaigns.segment_approval` ve `campaign_contents.approval`'dadır.
 
-**Komut kanalı:** Tek bir inbox, `campaigns.<id>.commands`. Run başlarken bu token'ı ve gönderimin uyandırma token'ı `campaigns.<id>.sent`'i claim eder; Claude yazarken gelen komutlar sırasını bekler. Komutlar: `regenerate {part, feedback}`, `approve {scheduled_at}`, `reschedule {scheduled_at}`, `revert`. O fazda anlamı olmayan komut yok sayılır. **İptal** inbox'tan geçmez: handler kampanyayı satır kilidiyle iptal eder ve `workflow.Cancel` çağırır; çalışan step biter, sonra hiçbir step başlamaz.
+**Komut kanalı:** Tek bir inbox, `campaigns.<id>.commands`. Run başlarken bu token'ı, gönderimin uyandırma token'ı `campaigns.<id>.sent`'i ve erken özet isteği `campaigns.<id>.summarize`'ı claim eder; Claude yazarken gelen komutlar sırasını bekler. Komutlar: `regenerate {part, feedback}`, `approve {scheduled_at}`, `reschedule {scheduled_at}`, `revert`. O fazda anlamı olmayan komut yok sayılır. **İptal** inbox'tan geçmez: handler kampanyayı satır kilidiyle iptal eder ve `workflow.Cancel` çağırır; çalışan step biter, sonra hiçbir step başlamaz.
 
 **Faz 1 · Üretim (Taslak)**
 - `plan.<n>` step'i çalışır. Brief eksikse sorular `campaigns.clarifications`'a yeni tur olarak yazılır, aşama `clarifying` olur ve `WaitFor campaigns.<id>.answers.<n>` beklenir. Cevapları handler kaydeder ve token'ı resume eder; plan tüm cevaplarla yeniden üretilir. En fazla 3 tur; sonra run başarısız olur.
@@ -211,8 +220,10 @@ Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce`
 - **Ekran:** gönderim başlayınca kampanya sayfası kanal başına mesaj durumlarını (kuyrukta, gönderildi, iletildi, başarısız, atlandı) ve olay sayılarını gösterir; `sending` aşamasında 2 saniyede bir yoklar. Gönderim başladıktan sonra yalnızca iptal düğmesi kalır.
 
 **Faz 5 · Sonuç (Gönderildi)**
-- `WaitWithin summarize` 48 saat ya da "Şimdi özetle" bekler.
-- `summary` step'i istatistikleri toplar, Claude yorumu `campaign_insights`'a yazılır.
+- `summary.window` step'i `sending_started_at + SUMMARY_WINDOW`'a kalan süreyi milisaniye olarak hesaplar. `campaigns.<id>.summarize` inbox'ı bu süre boyunca dinlenir (`NextWithin`); "Şimdi özetle" (`POST /campaigns/{id}/summaries`) bu token'ı `Resume` eder. Token başta claim edildiği için gönderim sürerken gelen istek de kaybolmaz.
+- `summary` step'i rakamları toplar ve Claude'un özetini `campaign_insights`'a yazar (kaynak `window` ya da `manual`); run tamamlanır.
+- Kurala uymayan ya da reddedilen özet step'i kalıcı düşürür; `summary.failed` step'i hatayı `last_error`'a yazar, aşama `sent`'e döner ve run yine tamamlanır. Kullanıcı tekrar isteyebilir.
+- Run bittikten sonraki istekler (ve 8. adımdan önce biten run'ların kampanyaları) workflow'a değil `insights.SummarizeCampaign` job'una gider; handler önce `Resume` dener, `ResumeNotFound` dönerse job'u kuyruğa koyar.
 
 **Kurallar**
 - Workflow kodu her seferinde baştan yeniden oynatılır (replay). Bu yüzden tüm I/O step içinde yapılır, dallanma yalnızca step sonuçlarına ve inbox değerlerine göre olur, step adları benzersizdir.
