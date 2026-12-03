@@ -67,6 +67,11 @@ func (c Compiled) Reachable(ch models.Channel) Query {
 	return join([]Query{c.consent[ch], c.fresh[ch]}, " and ")
 }
 
+// Recipients selects the matched customers who are reachable on ch.
+func (c Compiled) Recipients(ch models.Channel) Query {
+	return join([]Query{c.Where, c.Reachable(ch)}, " and ")
+}
+
 // InvalidError lists why a definition cannot be compiled.
 type InvalidError struct {
 	Problems []string

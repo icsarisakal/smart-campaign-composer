@@ -118,7 +118,7 @@ func FirstNames(ctx context.Context, catalog Catalog, def Definition, ch models.
 		return nil, nil
 	}
 
-	where := join([]Query{compiled.Where, compiled.Reachable(ch)}, " and ")
+	where := compiled.Recipients(ch)
 
 	return db.Select[string](ctx, "select distinct s.first_name from v_customer_segment s where "+where.SQL, where.Args...)
 }

@@ -117,7 +117,7 @@ func Segment(ctx context.Context, id int64, feedback string) error {
 	input := segment.GenerateInput{
 		AudienceDescription: plan.AudienceDescription, Channels: plan.Channels, CampaignID: &c.ID, Feedback: feedback,
 	}
-	if previous, err := definitionOf(ctx, c); err == nil {
+	if previous, err := DefinitionOf(ctx, c); err == nil {
 		input.Previous = &previous
 	}
 
@@ -217,7 +217,7 @@ func SMS(ctx context.Context, id int64, feedback string) error {
 }
 
 func smsAudience(ctx context.Context, c models.Campaign) (sms.Audience, error) {
-	def, err := definitionOf(ctx, c)
+	def, err := DefinitionOf(ctx, c)
 	if err != nil {
 		return sms.Audience{}, err
 	}
@@ -303,7 +303,7 @@ func withPlan(ctx context.Context, id int64) (models.Campaign, planning.Plan, er
 }
 
 // DefinitionOf returns the campaign's segment definition.
-func definitionOf(ctx context.Context, c models.Campaign) (segment.Definition, error) {
+func DefinitionOf(ctx context.Context, c models.Campaign) (segment.Definition, error) {
 	if c.SegmentID == nil {
 		return segment.Definition{}, errors.New("the campaign has no segment yet")
 	}
