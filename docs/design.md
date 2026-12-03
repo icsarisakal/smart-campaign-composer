@@ -55,7 +55,21 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
    - Onay verilince kampanya Planlandı olur.
    - Planlandı'da içerik kilitlidir. İçeriği değiştirmek için kampanya Taslağa geri alınır, bu da yeniden onay gerektirir.
    - İptal her aşamada mümkündür. Gönderim başladıktan sonra Taslağa geri alınamaz.
-8. **Gönderim Motoru:** Kuyruk ve batch'ler, rate limit, retry, idempotency. Gönderim anında izin, kara liste ve frekans kontrolü yapılır. Sağlayıcılar mock'tur. Detayları teknik planlamada netleşecek.
+8. **Gönderim Motoru** (`sending`, `delivery`): Kuyruk ve batch'ler, rate limit, retry, idempotency. Gönderim anında izin, kara liste ve frekans kontrolü yapılır. Sağlayıcılar mock'tur. Akış Bölüm 7, Faz 4'te.
+   - **Sağlayıcı arayüzü** (`delivery`): `SMSSender.SendSMS` ve `EmailSender.SendEmail` sağlayıcının mesaj ID'sini ya da hata döner. `PermanentError` (geçersiz adres) yalnızca o mesajı `failed` yapar; `TransientError` (429/5xx) job'u tekrar denetir. Sağlayıcı aynı idempotency key'e ilk ID'yi döner, ikinci kez göndermez. Testlerde `delivery.Fake` kayıt tutar ve adres başına hata senaryosu alır.
+   - **Mock sağlayıcı:** Gönderimlerin yaklaşık %1'ini kalıcı, %0,2'sini geçici hatayla reddeder (`MOCK_PERMANENT_ERROR_RATE`, `MOCK_TRANSIENT_ERROR_RATE`). Kabul ettiği her mesajın olaylarını gönderim anında planlar ve gecikmeli `delivery.SimulateEvents` job'uyla, HMAC imzalı webhook olarak app'e gönderir (her çalışmada bir olay; sonraki olay için kendini yeniden kuyruğa koyar). Oranlar gönderilen mesajın payıdır, her adım bir öncekine koşulludur (tık teslimata ya da açılmaya, dönüşüm tıka):
+
+     | Olay | SMS | E-posta |
+     |---|---|---|
+     | delivered (yoksa failed) | %95 | %97 (failed = bounce, %70'i hard) |
+     | opened | – | %35 |
+     | clicked | %8 | %6 |
+     | converted (tutar 150–2.500 TL) | %2 | %1,5 |
+     | unsubscribed | %0,5 | %0,3 |
+
+     `MOCK_SMS_EVENTS` / `MOCK_EMAIL_EVENTS` (`delivered=0.95,clicked=0.08` biçimi) oranları, `MOCK_EVENTS=false` olayları kapatır. Worker webhook'a `MOCK_WEBHOOK_URL` ile ulaşır (compose'da `http://app:8000`).
+   - **Hız ve parça:** SMS 50/sn, e-posta 100/sn, job başına 1.000 mesaj (`SEND_SMS_PER_SECOND`, `SEND_EMAIL_PER_SECOND`, `SEND_CHUNK_SIZE`). Hız sınırı bütün worker'lar için ortaktır (`rate.Attempt`, anahtar `provider:<kanal>`, cache'te). Gönderim süresini en çok bu belirler: 1.600 SMS yaklaşık 32 sn.
+   - **Webhook'lar** (`POST /api/webhooks/{sms,email}`, `handlers/deliveryevents`): `X-Signature` gövdenin `WEBHOOK_SECRET` ile HMAC-SHA256'sıdır (hex); yanlışsa ya da secret boşsa 401. Gövde `{provider_event_id, provider_message_id, event, occurred_at, data}`. Olay `message_events`'e `provider_event_id` unique olarak yazılır; aynı olay ikinci kez sayılmaz (`duplicate`). Bilinmeyen mesaj 404 döner, sağlayıcı tekrar dener. Etkiler (`sending.Record`, aynı transaction): delivered → mesaj `delivered`; failed → `failed` ve nedeni `error`'a, `data.permanent` ise adres `suppressions`'a (reason `bounce`); unsubscribed → müşterinin o kanaldaki izni `opt_out`, kaynak `form`; converted → tutar `payload`'da (analitik 8. adımda).
 9. **Analitik:** Canlı yayın yok. Veri sayfa açılınca ya da yenilenince güncel gelir. Hem dashboard'dan hem kampanya detayından görüntülenir.
 10. **AI Sonuç Özeti:** Ölçüm penceresi (**48 saat**) dolunca ya da kullanıcı "Şimdi özetle" deyince Claude sonuçları yorumlar ve sonraki kampanya için öneri yazar.
 
@@ -72,15 +86,16 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 - `customer_metrics` → customers (PK = FK): total_orders, total_spent, avg_order_value, last_order_at, last_seen_at. Bir job ile hesaplanır.
 
 **Kampanya, segment ve içerik**
-- `campaigns` → segments, brand_themes: name, brief, plan (jsonb), status (draft|scheduled|sent|cancelled), channels, ab_test, workflow_run_id, scheduled_at, sending_started_at, sent_at, last_error
+- `campaigns` → segments, brand_themes: name, brief, plan (jsonb), status (draft|scheduled|sent|cancelled), channels, ab_test, workflow_run_id, scheduled_at, sending_started_at, sent_at, send_batch_id, last_error
 - `segments`: name, definition (jsonb DSL), estimated_size, computed_at
 - `campaign_contents` → campaigns: channel, variant (A/B), subject, preheader, body_text, body_html, sms_encoding (gsm7|ucs2), sms_parts, approval (pending|approved|rejected), version
 - `brand_themes`: name, html, css, variables (jsonb), is_default
 - `theme_revisions` → brand_themes: html, css, source (chat|manual), chat_prompt
 
 **Gönderim ve analitik**
-- `messages` → campaigns, campaign_contents, customers: channel, to_address, status (queued|sent|delivered|failed), idempotency_key (unique), provider_msg_id, attempts, error, sent_at
-- `message_events` → messages: type (delivered|opened|clicked|converted|unsubscribed|failed), payload, occurred_at
+- `messages` → campaigns, campaign_contents, customers: channel, to_address, status (queued|sent|delivered|failed|skipped), idempotency_key (unique), provider_msg_id, attempts, error, sent_at
+- `message_events` → messages: type (delivered|opened|clicked|converted|unsubscribed|failed), payload, provider_event_id (unique), occurred_at
+- `suppressions` (kara liste): channel, address, reason (bounce|complaint|manual), created_at; (channel, address) unique
 - `campaign_stats`: view. message_events'ten kampanya başına sayımları hesaplar.
 
 **AI ve kayıt**
@@ -99,8 +114,10 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 - `ai_generations`'a eklenen alanlar: `attempt` (1 = ilk çağrı, sonrası düzeltme denemeleri), `cache_read_tokens`, `cache_write_tokens` ve `latency_ms`. `status`: succeeded | invalid | failed. Yedek modele geçilen denemede iki satır olur: ana modelin `failed` satırı ve yedeğin satırı, aynı `attempt` ile. `request` alanına sistem prompt'u değil konuşma metni ve parametreler yazılır.
 - `settings`: panelden değişen uygulama ayarları (`key` + jsonb `value`). İlk anahtar `llm` (`model`, `fallback`).
 - `customer_metrics` her müşteri için bir satırdır. `actions.RefreshCustomerMetrics` tek bir `INSERT … SELECT … ON CONFLICT` ile `purchase` olaylarındaki `properties.amount`'tan hesaplar. `jobs.RefreshCustomerMetrics` her gün 03:00 UTC'de çalışır, seeder sonunda da çağrılır.
-- **`v_customer_segment`:** customers + customer_metrics + customer_consents. Hesaplanan kolonlar: `age`, `days_since_last_order`, `sms_opt_in` / `email_opt_in` (izin satırı yoksa false) ve frekans sınırı için `messages`'tan `last_sms_at` / `last_email_at`. Olay koşulları view'dan değil `customer_events`'ten sorgulanır.
-- **`campaign_stats`:** Mesaj durumlarından `total_messages`, `queued`, `sent` (sent + delivered), `failed`; `message_events`'ten tekil mesaj sayısıyla `delivered`, `opened`, `clicked`, `converted`, `unsubscribed`.
+- **`v_customer_segment`:** customers + customer_metrics + customer_consents. Hesaplanan kolonlar: `age`, `days_since_last_order`, `sms_opt_in` / `email_opt_in` (izin satırı yoksa false), frekans sınırı için `messages`'tan `last_sms_at` / `last_email_at` ve kara liste için `sms_suppressed` / `email_suppressed` (adres `suppressions`'ta mı). Olay koşulları view'dan değil `customer_events`'ten sorgulanır.
+  - **Ulaşılabilirlik** önizlemede ve gönderimde aynıdır: izin + adres + kara listede değil (+ frekans sınırının dışında).
+- **`campaign_stats`:** Mesaj durumlarından `total_messages`, `queued`, `sent` (sent + delivered), `failed`, `skipped`; `message_events`'ten tekil mesaj sayısıyla `delivered`, `opened`, `clicked`, `converted`, `unsubscribed`.
+- **Durum değerleri:** `messages.status` ve `campaigns.stage` check constraint'leri yeni değerler için ham SQL ile değiştirilir. Şema oluşturucunun `Change()`'i kolon tipini de değiştirir; PostgreSQL bunu bir view'ın okuduğu kolonda reddeder (`campaign_stats` → `messages.status`).
 - **`audit_logs`:** Uygulama rolü tablonun sahibi olduğu için yetki kaldırmak (REVOKE) koruma sağlamaz; UPDATE, DELETE ve TRUNCATE'i bir trigger reddeder.
 - **`activity_logs`:** `created_at` üzerinden aylık RANGE partition, birincil anahtar (`id`, `created_at`). Migration o ayın ve sonraki üç ayın partition'larını, ayrıca bir `DEFAULT` partition'ı açar; böylece yazma hiç başarısız olmaz. İleri ayları açan zamanlanmış görev 9. adımda.
 - View'lar değişirse yeni bir migration'da `create or replace view` ile yeniden tanımlanır.
@@ -152,9 +169,9 @@ Taslak / Planlandı / gönderim sırası ──▶ İptal
 
 ## 7. Kampanya workflow'u: `campaigns.lifecycle`
 
-Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce` anahtarı `campaigns.<id>`). İş durumunu `campaigns.status` (draft/scheduled/sent/cancelled), ekrandaki aşamayı `campaigns.stage` (generating, clarifying, review, scheduled, ready_to_send, failed, cancelled) tutar. Parça onayları `campaigns.plan_approval`, `campaigns.segment_approval` ve `campaign_contents.approval`'dadır.
+Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce` anahtarı `campaigns.<id>`). İş durumunu `campaigns.status` (draft/scheduled/sent/cancelled), ekrandaki aşamayı `campaigns.stage` (generating, clarifying, review, scheduled, sending, sent, failed, cancelled; `ready_to_send` yalnızca 7. adımdan önce biten eski run'larda kalır) tutar. Parça onayları `campaigns.plan_approval`, `campaigns.segment_approval` ve `campaign_contents.approval`'dadır.
 
-**Komut kanalı:** Tek bir inbox, `campaigns.<id>.commands`. Run başlarken token'ı claim eder; Claude yazarken gelen komutlar sırasını bekler. Komutlar: `regenerate {part, feedback}`, `approve {scheduled_at}`, `reschedule {scheduled_at}`, `revert`. O fazda anlamı olmayan komut yok sayılır. **İptal** inbox'tan geçmez: handler kampanyayı satır kilidiyle iptal eder ve `workflow.Cancel` çağırır; çalışan step biter, sonra hiçbir step başlamaz.
+**Komut kanalı:** Tek bir inbox, `campaigns.<id>.commands`. Run başlarken bu token'ı ve gönderimin uyandırma token'ı `campaigns.<id>.sent`'i claim eder; Claude yazarken gelen komutlar sırasını bekler. Komutlar: `regenerate {part, feedback}`, `approve {scheduled_at}`, `reschedule {scheduled_at}`, `revert`. O fazda anlamı olmayan komut yok sayılır. **İptal** inbox'tan geçmez: handler kampanyayı satır kilidiyle iptal eder ve `workflow.Cancel` çağırır; çalışan step biter, sonra hiçbir step başlamaz.
 
 **Faz 1 · Üretim (Taslak)**
 - `plan.<n>` step'i çalışır. Brief eksikse sorular `campaigns.clarifications`'a yeni tur olarak yazılır, aşama `clarifying` olur ve `WaitFor campaigns.<id>.answers.<n>` beklenir. Cevapları handler kaydeder ve token'ı resume eder; plan tüm cevaplarla yeniden üretilir. En fazla 3 tur; sonra run başarısız olur.
@@ -172,18 +189,26 @@ Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce`
 - `schedule.window.<n>` step'i `scheduled_at`'e kalan süreyi milisaniye olarak hesaplar (step sonuçları JSON'dan geçer; `time.Duration` kodlanamaz). Ardından inbox bu süre boyunca dinlenir (`NextWithin`).
   - `reschedule`: yeni zaman yazılır, süre yeniden hesaplanır.
   - `revert`: `revert.<n>` step'i satırı `FOR UPDATE` ile kilitler; `sending_started_at` boşsa kampanya Taslak'a döner, `scheduled_at` silinir, bütün onaylar bekliyor'a döner ve Faz 2'ye dönülür. Gönderim başladıysa reddedilir (ekranda hata mesajı).
-  - Süre doldu: `ready to send` step'i aşamayı `ready_to_send` yapar ve run tamamlanır. **Gerçek gönderim (Faz 4) 7. adımda bu noktaya eklenecek;** bu adımdan önce tamamlanan run'lar gönderim yapmaz.
+  - Süre doldu: Faz 4 başlar. 7. adımdan önce `ready to send` step'iyle tamamlanmış run'lar gönderim yapmaz.
 - Hemen gönderimde kalan süre 0'dır. Zaman seçimi İstanbul saatiyle yapılır, UTC saklanır.
 
-**Faz 4 · Gönderim**
-- `recipients.resolve` step'i:
-  - `sending_started_at` alanını `FOR UPDATE` kilidiyle set eder. "Taslağa geri al" isteği de bu kilidi kontrol eder; gönderim başladıysa 409 döner.
-  - İzin ve frekans filtresini uygular.
-  - `messages` satırlarını yazar; idempotency_key `campaign:customer:channel:variant` biçimindedir.
-- `send.dispatch` step'i 1000'lik `SendChunk` job'larından bir batch gönderir.
-- `WaitFor sent` batch'i bekler; batch'in `Then` callback'i `Resume` çağırır.
-- Durum Gönderildi olur.
-- `SendChunk` job'u: sağlayıcı limiti `rate.Attempt` ile uygulanır; zaten gönderilmiş mesaj atlanır. İptalde kalan batch durur.
+**Faz 4 · Gönderim** (`sending` paketi)
+- `recipients.resolve` step'i (`sending.Start`):
+  - Kampanya satırını `FOR UPDATE` ile kilitler. Kampanya artık planlanmış değilse (ör. az önce iptal edildi) run gönderimsiz biter.
+  - `sending_started_at`'i yazar ve aşamayı `sending` yapar. "Taslağa geri al" aynı kilidi alır; gönderim başladıysa reddedilir.
+  - Mesajları kanal başına tek bir `INSERT … SELECT` ile yazar: segmentin SQL'i ve önizlemeyle aynı ulaşılabilirlik kuralı (izin, adres, kara liste, frekans sınırı). `idempotency_key` = `campaign:customer:channel:variant`; `ON CONFLICT DO NOTHING` sayesinde step tekrar çalışırsa mesajlar ikinci kez yazılmaz.
+  - **A/B:** e-posta alıcıları `md5(campaign_id:customer_id)`'nin ilk baytının çift ya da tek olmasına göre 50/50 bölünür. Bölünme deterministiktir; mesaj ilgili varyantın `campaign_contents` satırına bağlanır.
+- `send.dispatch` step'i (`sending.Dispatch`): kuyruktaki mesaj ID'lerini 1.000'lik `SendChunk` job'larına böler ve `queue.NewBatch(…).AllowFailures().Finally(SendFinished)` ile gönderir; `send_batch_id`'yi kampanyaya yazar. Kampanyanın batch'i zaten varsa yeniden göndermez.
+- Bekleme: `send.progress.<n>` step'i batch'in bitip bitmediğine bakar (`queue.FindBatch`). Bitmediyse `campaigns.<id>.sent` inbox'ı 2 dakika dinlenir (`NextWithin`); batch'in `Finally` callback'i bu token'ı `Resume` eder. Callback kaybolsa da run 2 dakikada bir kontrol eder.
+- `send.complete` step'i `status = sent`, `stage = sent` ve `sent_at`'i yazar. Faz 5 8. adımda eklenecek.
+- **`SendChunk` job'u** (`RetryFor` 1 saat, `MaxErrors` 5, artan bekleme):
+  - Önce tek bir UPDATE ile gönderilemeyecek mesajları `skipped` yapar, nedeni `error`'a yazılır: kampanya iptal edildi, izin geri çekildi, adres kara listede, frekans sınırı (başka bir kampanya bu kanalda sınır içinde ulaştıysa).
+  - Kalan her mesaj için önce sağlayıcının hız sınırından yer alır: kısa bekleme (0,5 sn'den az, sınırın iki mesaj arası aralığı) job içinde beklenir, daha uzunu `TooManyAttemptsError` olarak döner ve job hız sınırı izin verene kadar kuyruğa geri bırakılır.
+  - Mesaj kendi transaction'ında `FOR UPDATE SKIP LOCKED` ile kilitlenir; `queued` değilse atlanır (tekrar çalışan ya da geri bırakılan chunk kaldığı yerden devam eder, iki worker aynı mesajı göndermez). Kampanya iptal edildiyse `skipped` olur.
+  - İçerik: `{{ad}}` doldurulur; SMS'e marka ayarındaki ret metni eklenir; e-postanın HTML ve düz metnindeki abonelikten çıkma adresi alıcıya özel, imzalı bir linkle değiştirilir (`?u=<mesaj id>.<hmac>`). E-posta HTML'i onaylanan `body_html`'dir; tema sonradan değişse de aynı kalır.
+  - Sonuç: başarılıysa `sent`, `provider_msg_id`, `sent_at`; kalıcı hatada `failed` ve chunk devam eder; geçici hatada `attempts` artar, mesaj `queued` kalır ve job hata döner. Denemeler tükenirse `Failed` chunk'ın kuyruktaki mesajlarını `failed` yapar; batch yine biter.
+- **İptal** (`campaigns.Cancel`): satır kilidiyle `cancelled` yapar, kuyruktaki mesajları `skipped` ("kampanya iptal edildi") yapar, sonra `queue.CancelBatch` ile başlamamış chunk'ları durdurur. Çalışan chunk her mesajdan önce kampanyanın durumunu kilitli okur. Handler ayrıca `workflow.Cancel` çağırır.
+- **Ekran:** gönderim başlayınca kampanya sayfası kanal başına mesaj durumlarını (kuyrukta, gönderildi, iletildi, başarısız, atlandı) ve olay sayılarını gösterir; `sending` aşamasında 2 saniyede bir yoklar. Gönderim başladıktan sonra yalnızca iptal düğmesi kalır.
 
 **Faz 5 · Sonuç (Gönderildi)**
 - `WaitWithin summarize` 48 saat ya da "Şimdi özetle" bekler.
@@ -206,7 +231,7 @@ Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce`
 | Metrik | Prometheus | `prometheus/client_golang`'ı kendimiz ekleriz: gönderim hızı, kuyruk derinliği, Claude gecikmesi ve token kullanımı. |
 | Frontend hataları | Loki | ErrorBoundary hataları `/api/client-errors` endpoint'ine gönderir. |
 
-Stres testinde mesaj başına info logu yazılmaz. Mesaj başına olaylar `message_events` tablosunda zaten tutuluyor.
+Mesaj başına info logu yazılmaz (stres testinde de); mesaj başına olaylar `message_events` tablosunda zaten tutuluyor. Gönderimde yalnızca özetler loglanır: `campaign send dispatched` (mesaj ve chunk sayısı), her chunk için `send chunk finished` (gönderilen, başarısız, atlanan, süre) ve batch bitince `campaign send finished`; hepsinde `campaign_id` var.
 
 ## 9. Docker
 
