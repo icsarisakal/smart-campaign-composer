@@ -78,6 +78,26 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 
 **Framework tabloları:** workflow (`workflow_runs`, `workflow_steps`, `workflow_waits`, `workflow_resumes`, `workflow_attributes`) ve kuyruk tabloları.
 
+**Uygulama notları**
+- Durum ve tür alanları `Enum` ile yazılır; PostgreSQL'de check constraint olur. Go'da her biri `models/` altında sabitli bir string tipidir.
+- `customers.email` ve `customers.phone` boş olabilir; "izinli ama adresi yok" durumu gerçekçidir. Erişilebilirlik = izin + adres.
+- `campaigns.channels` jsonb dizidir (`["sms","email"]`). `segment_id` ve `brand_theme_id` taslakta boş olabilir. `workflow_run_id` unique'tir.
+- `campaign_contents`: (`campaign_id`, `channel`, `variant`) unique. `brand_themes`: tek bir `is_default` satırına partial unique index izin verir.
+- `ai_generations`'a iki alan eklendi: `attempt` (1 = ilk çağrı, sonrası düzeltme denemeleri) ve `latency_ms`. `status`: succeeded | invalid | failed.
+- `customer_metrics` her müşteri için bir satırdır. `actions.RefreshCustomerMetrics` tek bir `INSERT … SELECT … ON CONFLICT` ile `purchase` olaylarındaki `properties.amount`'tan hesaplar. `jobs.RefreshCustomerMetrics` her gün 03:00 UTC'de çalışır, seeder sonunda da çağrılır.
+- **`v_customer_segment`:** customers + customer_metrics + customer_consents. Hesaplanan kolonlar: `age`, `days_since_last_order`, `sms_opt_in` / `email_opt_in` (izin satırı yoksa false) ve frekans sınırı için `messages`'tan `last_sms_at` / `last_email_at`. Olay koşulları view'dan değil `customer_events`'ten sorgulanır.
+- **`campaign_stats`:** Mesaj durumlarından `total_messages`, `queued`, `sent` (sent + delivered), `failed`; `message_events`'ten tekil mesaj sayısıyla `delivered`, `opened`, `clicked`, `converted`, `unsubscribed`.
+- **`audit_logs`:** Uygulama rolü tablonun sahibi olduğu için yetki kaldırmak (REVOKE) koruma sağlamaz; UPDATE, DELETE ve TRUNCATE'i bir trigger reddeder.
+- **`activity_logs`:** `created_at` üzerinden aylık RANGE partition, birincil anahtar (`id`, `created_at`). Migration o ayın ve sonraki üç ayın partition'larını, ayrıca bir `DEFAULT` partition'ı açar; böylece yazma hiç başarısız olmaz. İleri ayları açan zamanlanmış görev 9. adımda.
+- View'lar değişirse yeni bir migration'da `create or replace view` ile yeniden tanımlanır.
+
+**Seed verisi** (`database/seeders/customers.go`, `make fresh` / `make seed`)
+- Varsayılan 20.000 müşteri (`SEED_CUSTOMERS`), yaklaşık 580 bin olay; faker seed'i sabit (42), her çalıştırma aynı veriyi üretir. Boş veritabanında çalıştırılır.
+- İsimler Türkçe karakterlidir (SMS UCS-2 yolunu sınar). E-postalar `@example.com`, telefonlar rastgele `+905…` (SMS sağlayıcısı mock).
+- Her müşteri bir persona'ya göre olay üretir: sadık %15, fırsatçı %20, sepeti terk eden %15 (son 14 günde sepete ekleyip almamış), uykuda %20 (90 gündür hareketsiz), yeni %10 (son 30 gün), diğer %20.
+- İzinler: SMS ~%70 opt_in / %15 opt_out / %15 kayıt yok; e-posta ~%60 / %20 / %20. Müşterilerin ~%3'ünün telefonu, ~%4'ünün e-postası yok.
+- Olaylar seed anına göre son bir yıla yayılır; zamanla eskir, gerekirse `make fresh` ile yenilenir.
+
 ## 5. Segment Motoru DTO'ları
 
 - **SegmentFieldCatalogDTO:** Claude'a ve motora verilen izinli alanlar: `field`, `label`, `type`, `operators[]`, `enum_values?`.
@@ -172,6 +192,7 @@ Stres testinde mesaj başına info logu yazılmaz. Mesaj başına olaylar `messa
 - **İki mod:**
   - `make up`: yalnızca `compose.yaml`, build edilmiş imaj (prod benzeri).
   - `make dev`: `compose.dev.yaml` override'ı. Go servisleri kaynak bind mount ile air altında çalışır (hot reload), `vite` servisi HMR sunar (5173). `node_modules` konteynerde ayrı volume'dadır; host'unkiyle karışmaz.
+  - `make fresh` dev veritabanını silip migration ve seed'i yeniden çalıştırır; `make seed` yalnızca seed'i çalıştırır.
   - `make test` da dev konteynerlerinde çalışır; böylece test DB'si compose Postgres'idir ve host'ta `.env` bağlantısı gerekmez.
 - **Gizli değerler:** Postgres şifreleri yalnızca `.env`'den gelir (`POSTGRES_PASSWORD`, `POSTGRES_READONLY_PASSWORD`); compose bunlar yoksa başlamaz. Konteynerdeki `DATABASE_URL` bu değerlerden kurulur. `.env` imaja girmez (`.dockerignore`).
 - **dbhub rolü:** Postgres volume'u ilk kez oluşturulurken `docker/postgres/initdb/` script'i salt okunur bir rol açar (`default_transaction_read_only`, `SELECT` + default privileges).
