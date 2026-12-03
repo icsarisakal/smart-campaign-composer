@@ -9,7 +9,7 @@ import (
 )
 
 func TestTheAISettingsPageShowsTheDefaults(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Get("/settings/ai").
 		AssertOK().
@@ -20,7 +20,7 @@ func TestTheAISettingsPageShowsTheDefaults(t *testing.T) {
 }
 
 func TestTheAISettingsCanBeChanged(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Put("/settings/ai", url.Values{"model": {string(llm.Haiku)}, "fallback": {string(llm.Sonnet)}}).
 		AssertRedirect("/settings/ai")
@@ -29,7 +29,7 @@ func TestTheAISettingsCanBeChanged(t *testing.T) {
 }
 
 func TestTheAIFallbackCanBeTurnedOff(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Put("/settings/ai", url.Values{"model": {string(llm.Sonnet)}, "fallback": {""}}).
 		AssertRedirect("/settings/ai")
@@ -38,7 +38,7 @@ func TestTheAIFallbackCanBeTurnedOff(t *testing.T) {
 }
 
 func TestTheAISettingsRejectAnUnknownModel(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Put("/settings/ai", url.Values{"model": {"gpt-5"}, "fallback": {"claude-opus-4-8"}}).
 		AssertInvalid("model", "fallback")

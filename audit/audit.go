@@ -7,7 +7,9 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
@@ -21,6 +23,7 @@ const (
 	BrandTheme  = "brand_theme"
 	Customer    = "customer"
 	Suppression = "suppression"
+	User        = "user"
 )
 
 // Entry is one change. Diff holds the fields that changed, each as Change(old, new),
@@ -50,9 +53,16 @@ func Record(ctx context.Context, e Entry) error {
 		return err
 	}
 
-	_, err = db.Exec(ctx, `insert into audit_logs (entity_type, entity_id, action, actor, diff, created_at)
-		values (?, ?, ?, ?, ?::jsonb, ?::timestamp)`,
-		e.EntityType, e.EntityID, e.Action, e.Actor, string(encoded), date.Now(ctx).UTC())
+	// A change made in a request keeps the signed-in user; jobs and workflow steps
+	// have none, and auth.ID returns "" there.
+	var userID *int64
+	if id, err := strconv.ParseInt(auth.ID(ctx), 10, 64); err == nil {
+		userID = &id
+	}
+
+	_, err = db.Exec(ctx, `insert into audit_logs (entity_type, entity_id, action, actor, user_id, diff, created_at)
+		values (?, ?, ?, ?, ?, ?::jsonb, ?::timestamp)`,
+		e.EntityType, e.EntityID, e.Action, e.Actor, userID, string(encoded), date.Now(ctx).UTC())
 
 	return err
 }

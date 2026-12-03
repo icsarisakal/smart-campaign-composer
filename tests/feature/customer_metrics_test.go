@@ -15,7 +15,7 @@ import (
 )
 
 func TestRefreshCustomerMetricsSumsPurchasesAndTracksActivity(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 
 	buyer := client.Create(factories.Customer)
@@ -52,7 +52,7 @@ func TestRefreshCustomerMetricsSumsPurchasesAndTracksActivity(t *testing.T) {
 }
 
 func TestRefreshCustomerMetricsUpdatesExistingRows(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 	customer := client.Create(factories.Customer)
 	client.Create(factories.CustomerEvent.For("customer", customer).State(factories.PurchaseOf(10, now.Add(-time.Hour))))

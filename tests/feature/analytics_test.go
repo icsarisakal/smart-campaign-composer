@@ -39,7 +39,7 @@ func report(t *testing.T, client *laraveltest.Client, m models.Message, data map
 }
 
 func TestACampaignReportCountsEachChannelsFunnel(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	for range 3 {
 		smsCustomer(client, "Ankara", true)
 	}
@@ -83,7 +83,7 @@ func TestACampaignReportCountsEachChannelsFunnel(t *testing.T) {
 }
 
 func TestACampaignReportComparesTheEmailVariants(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	for range 20 {
 		smsCustomer(client, "Ankara", true)
 	}
@@ -106,7 +106,7 @@ func TestACampaignReportComparesTheEmailVariants(t *testing.T) {
 }
 
 func TestACampaignTimelineCountsEventsPerBucket(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	smsCustomer(client, "Ankara", false)
 	c, messages := sentCampaign(t, client, []models.Channel{models.SMS}, false)

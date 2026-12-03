@@ -26,7 +26,7 @@ func lastAudit(t *testing.T, client *laraveltest.Client, entityType, action stri
 }
 
 func TestReviewingACampaignIsAuditedWithItsActor(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 
 	if err := campaigns.SetApproval(client.Context(), c.ID, campaigns.PartPlan, models.Approved); err != nil {
@@ -46,7 +46,7 @@ func TestReviewingACampaignIsAuditedWithItsActor(t *testing.T) {
 }
 
 func TestAnEditKeepsTheOldAndNewContent(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 
 	if problems, err := campaigns.UpdateSMS(client.Context(), c.ID, "Kışa özel %20 indirim, kod KIS20."); err != nil || len(problems) > 0 {
@@ -61,7 +61,7 @@ func TestAnEditKeepsTheOldAndNewContent(t *testing.T) {
 }
 
 func TestSendingAndItsEndAreOnTheTimeline(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := sentRun(t, client)
 	// The run's steps buffer their lines, as a worker's would.
 	if err := client.Tick("activity.flush"); err != nil {
@@ -74,7 +74,7 @@ func TestSendingAndItsEndAreOnTheTimeline(t *testing.T) {
 }
 
 func TestChangingASettingIsAudited(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	settings := brand.Defaults
 	settings.Name = "Yeni Mağaza"
 
@@ -90,7 +90,7 @@ func TestChangingASettingIsAudited(t *testing.T) {
 }
 
 func TestAnUnsubscribeIsAuditedWithoutTheAddress(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.Email)
 
 	postEvent(t, client, models.Email, eventFor(m, models.EventUnsubscribed, nil), webhookSecret).AssertOK()
@@ -102,7 +102,7 @@ func TestAnUnsubscribeIsAuditedWithoutTheAddress(t *testing.T) {
 }
 
 func TestBufferedActivityIsWrittenByTheTick(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c := newCampaign(t, client)
 	activity.From(client.Context()).Add(activity.Entry{
 		CampaignID: c.ID, Type: "note", Message: "Arabellekten", Actor: models.BySystem, At: client.Now(),
@@ -117,7 +117,7 @@ func TestBufferedActivityIsWrittenByTheTick(t *testing.T) {
 }
 
 func TestActivityPartitionsAreCreatedAhead(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	client.Travel(62 * 24 * time.Hour)
 
 	client.Attempt(activity.CreatePartitions{}).AssertSucceeded()

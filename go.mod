@@ -9,6 +9,7 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	go.laravel.com v0.1.1
 	go.opentelemetry.io/otel v1.47.0
+	rsc.io/qr v0.2.0
 )
 
 require (

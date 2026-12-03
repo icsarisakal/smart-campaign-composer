@@ -13,7 +13,7 @@ import (
 )
 
 func TestCustomerSegmentViewFlattensConsentsAndLastMessages(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 
 	customer := client.Create(factories.Customer, func(c *models.Customer) {
@@ -53,7 +53,7 @@ func TestCustomerSegmentViewFlattensConsentsAndLastMessages(t *testing.T) {
 }
 
 func TestCustomerSegmentViewCountsDaysSinceLastOrder(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 	customer := client.Create(factories.Customer)
 	client.Create(factories.CustomerEvent.For("customer", customer).State(factories.PurchaseOf(250, now.AddDate(0, 0, -10))))
@@ -73,7 +73,7 @@ func TestCustomerSegmentViewCountsDaysSinceLastOrder(t *testing.T) {
 }
 
 func TestCampaignStatsCountsMessagesAndDistinctEngagement(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	campaign := client.Create(factories.Campaign)
 	content := client.Create(factories.CampaignContent.For("campaign", campaign))
 	messages := client.CreateMany(3, factories.Message.Recycle(campaign, content))
@@ -98,7 +98,7 @@ func TestCampaignStatsCountsMessagesAndDistinctEngagement(t *testing.T) {
 }
 
 func TestCampaignStatsHasAZeroRowForACampaignWithoutMessages(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	campaign := client.Create(factories.Campaign, func(c *models.Campaign) {
 		c.ScheduledAt = new(client.Now().Add(time.Hour))
 	})

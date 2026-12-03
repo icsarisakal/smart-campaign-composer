@@ -7,7 +7,7 @@ import (
 )
 
 func TestTheHomePageOpensTheDashboard(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Get("/").AssertRedirect("/dashboard")
 }

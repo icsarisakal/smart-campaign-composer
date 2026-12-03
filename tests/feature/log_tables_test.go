@@ -11,7 +11,7 @@ import (
 )
 
 func TestAuditLogsAreAppendOnly(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	ctx := client.Context()
 
 	_, err := db.Exec(ctx, "insert into audit_logs (entity_type, entity_id, action, actor) values ('campaign', 1, 'created', 'user')")
@@ -38,7 +38,7 @@ func TestAuditLogsAreAppendOnly(t *testing.T) {
 }
 
 func TestActivityLogsRouteRowsToMonthlyAndDefaultPartitions(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	ctx := client.Context()
 
 	_, err := db.Exec(ctx, "insert into activity_logs (type, message, created_at) values ('test', 'now', ?), ('test', 'far future', '2099-01-01')", client.Now().UTC())

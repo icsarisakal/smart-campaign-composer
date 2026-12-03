@@ -16,7 +16,7 @@ import (
 const perPage = 50
 
 var (
-	entityTypes = []string{audit.Campaign, audit.Settings, audit.BrandTheme, audit.Customer, audit.Suppression}
+	entityTypes = []string{audit.Campaign, audit.Settings, audit.BrandTheme, audit.Customer, audit.Suppression, audit.User}
 	actors      = []models.Actor{models.ByUser, models.BySystem, models.ByAI}
 )
 
@@ -49,11 +49,41 @@ func Index(r *web.Request) *web.Response {
 		entries = entries[:perPage]
 	}
 
+	names, err := userNames(r, entries)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Audit/Index", inertia.Props{
 		"entries":      entries,
+		"users":        names,
 		"page":         page,
 		"more":         more,
 		"filters":      map[string]any{"entity": entity, "actor": actor, "entity_id": entityID},
 		"entity_types": entityTypes,
 	})
+}
+
+// userNames maps the IDs of the users who made the listed changes to their names.
+func userNames(r *web.Request, entries []models.AuditLog) (map[string]string, error) {
+	var ids []int64
+	for _, e := range entries {
+		if e.UserID != nil && !slices.Contains(ids, *e.UserID) {
+			ids = append(ids, *e.UserID)
+		}
+	}
+	names := map[string]string{}
+	if len(ids) == 0 {
+		return names, nil
+	}
+
+	users, err := model.Query[models.User]().WhereIn("id", ids).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range users {
+		names[strconv.FormatInt(u.ID, 10)] = u.Name
+	}
+
+	return names, nil
 }

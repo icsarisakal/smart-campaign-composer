@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/brand"
@@ -139,4 +140,10 @@ func TestTheMockEditsAThemeAndSummarisesResults(t *testing.T) {
 	if problems := insights.Validate(summary); len(problems) > 0 {
 		t.Errorf("summary breaks the rules: %v", problems)
 	}
+}
+
+func TestWithoutAnAPIKeyTheAppUsesTheMockAndSaysSo(t *testing.T) {
+	client := tests.SignedIn(t, laraveltest.Env(map[string]string{"LLM_DRIVER": "anthropic", "ANTHROPIC_API_KEY": ""}))
+
+	client.Get("/campaigns").AssertOK().AssertProp("llmMocked", true)
 }

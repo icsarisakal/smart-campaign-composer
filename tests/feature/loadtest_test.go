@@ -14,7 +14,7 @@ import (
 )
 
 func TestTheLoadTestSendsACampaignPreparedWithoutClaude(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", true)
 	smsCustomer(client, "Ankara", true)
 	smsCustomer(client, "İzmir", true)

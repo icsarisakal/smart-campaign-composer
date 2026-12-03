@@ -54,7 +54,7 @@ func eventFor(m models.Message, t models.MessageEventType, data map[string]any) 
 }
 
 func TestAWebhookWithABadSignatureIsRejected(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.SMS)
 
 	postEvent(t, client, models.SMS, eventFor(m, models.EventDelivered, nil), "another-secret").AssertUnauthorized()
@@ -63,7 +63,7 @@ func TestAWebhookWithABadSignatureIsRejected(t *testing.T) {
 }
 
 func TestADeliveryIsRecordedOnce(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.SMS)
 
 	postEvent(t, client, models.SMS, eventFor(m, models.EventDelivered, nil), webhookSecret).AssertOK().AssertJSON(map[string]string{"status": "recorded"})
@@ -74,7 +74,7 @@ func TestADeliveryIsRecordedOnce(t *testing.T) {
 }
 
 func TestAHardBounceFailsTheMessageAndSuppressesTheAddress(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.Email)
 
 	postEvent(t, client, models.Email, eventFor(m, models.EventFailed, map[string]any{
@@ -86,7 +86,7 @@ func TestAHardBounceFailsTheMessageAndSuppressesTheAddress(t *testing.T) {
 }
 
 func TestAnUnsubscribeWithdrawsConsentOnThatChannel(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.Email)
 
 	postEvent(t, client, models.Email, eventFor(m, models.EventUnsubscribed, nil), webhookSecret).AssertOK()
@@ -96,7 +96,7 @@ func TestAnUnsubscribeWithdrawsConsentOnThatChannel(t *testing.T) {
 }
 
 func TestAConversionKeepsItsAmount(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.SMS)
 
 	postEvent(t, client, models.SMS, eventFor(m, models.EventConverted, map[string]any{"amount": 349.9, "currency": "TRY"}), webhookSecret).AssertOK()
@@ -105,14 +105,14 @@ func TestAConversionKeepsItsAmount(t *testing.T) {
 }
 
 func TestAnEventForAnUnknownMessageIsNotFound(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.SMS)
 
 	postEvent(t, client, models.Email, eventFor(m, models.EventDelivered, nil), webhookSecret).AssertNotFound()
 }
 
 func TestTheMockPostsItsEventsSignedToTheWebhook(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	delivery.From(client.Context()).WebhookSecret = webhookSecret
 	webhook := httpclienttest.New(client)
 

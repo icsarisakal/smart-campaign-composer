@@ -19,7 +19,7 @@ import (
 )
 
 func TestTheThemesPageListsTheDefaultTheme(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Get("/themes").
 		AssertOK().
@@ -29,7 +29,7 @@ func TestTheThemesPageListsTheDefaultTheme(t *testing.T) {
 }
 
 func TestANewThemeStartsAsACopyOfTheDefault(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Post("/themes", url.Values{"name": {"Kış"}}).AssertOK().AssertInertia("Themes/Edit")
 
@@ -43,7 +43,7 @@ func TestANewThemeStartsAsACopyOfTheDefault(t *testing.T) {
 }
 
 func TestTheEditPageRendersThePreview(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	def := defaultTheme(t, client.Context())
 
 	page := client.Get(fmt.Sprintf("/themes/%d", def.ID)).AssertOK().AssertInertia("Themes/Edit")
@@ -54,7 +54,7 @@ func TestTheEditPageRendersThePreview(t *testing.T) {
 }
 
 func TestSavingAThemeByHandAddsARevision(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	def := defaultTheme(t, client.Context())
 	css := strings.TrimSpace(strings.Replace(theme.DefaultCSS, "#1f1d1a", "#c2410c", 1))
 
@@ -66,7 +66,7 @@ func TestSavingAThemeByHandAddsARevision(t *testing.T) {
 }
 
 func TestAnUnsafeThemeIsRejected(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	def := defaultTheme(t, client.Context())
 	html := strings.Replace(def.HTML, "</body>", "<script>alert(1)</script></body>", 1)
 
@@ -76,7 +76,7 @@ func TestAnUnsafeThemeIsRejected(t *testing.T) {
 }
 
 func TestClaudeEditsAThemeAsAChatRevision(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	def := defaultTheme(t, client.Context())
 	broken := strings.Replace(def.HTML, `<a href="{{.UnsubscribeURL}}">Abonelikten çık</a>`, "", 1)
 	orange := strings.Replace(theme.DefaultCSS, "background: #1f1d1a", "background: #ea580c", 1)
@@ -93,7 +93,7 @@ func TestClaudeEditsAThemeAsAChatRevision(t *testing.T) {
 }
 
 func TestARevisionCanBeRestored(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	ctx := client.Context()
 	def := defaultTheme(t, ctx)
 	original, err := model.Query[models.ThemeRevision]().WhereEq("brand_theme_id", def.ID).First(ctx)
@@ -112,7 +112,7 @@ func TestARevisionCanBeRestored(t *testing.T) {
 }
 
 func TestAnotherThemeCanBecomeTheDefault(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	client.Post("/themes", url.Values{"name": {"Kış"}})
 	winter, err := model.Query[models.BrandTheme]().WhereEq("name", "Kış").First(client.Context())
 	if err != nil {
@@ -126,7 +126,7 @@ func TestAnotherThemeCanBecomeTheDefault(t *testing.T) {
 }
 
 func TestTheBrandSettingsRejectAnOptOutOutsideGSM7(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Put("/settings/brand", url.Values{
 		"name": {"Demo"}, "site_url": {"https://demo.example.com"},

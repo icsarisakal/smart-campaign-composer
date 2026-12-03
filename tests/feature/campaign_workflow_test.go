@@ -100,7 +100,7 @@ func scheduleIn(t *testing.T, client *laraveltest.Client, run *workflowtest.Run,
 }
 
 func TestTheLifecycleBuildsEveryPartAndOpensReview(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", true)
 	fake := fakeLLM(client)
 	both := []models.Channel{models.SMS, models.Email}
@@ -121,7 +121,7 @@ func TestTheLifecycleBuildsEveryPartAndOpensReview(t *testing.T) {
 }
 
 func TestTheLifecycleAsksQuestionsAndPlansWithTheAnswers(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	fake := fakeLLM(client)
 	fake.ReplyFor("plan", planning.Result{Status: planning.NeedsClarification, Questions: []planning.Question{
@@ -152,7 +152,7 @@ func TestTheLifecycleAsksQuestionsAndPlansWithTheAnswers(t *testing.T) {
 }
 
 func TestRegeneratingThePlanMarksSegmentAndContentStale(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	fakeLLM(client).ReplyFor("plan", readyPlanResult([]models.Channel{models.SMS}, false))
 
@@ -170,7 +170,7 @@ func TestRegeneratingThePlanMarksSegmentAndContentStale(t *testing.T) {
 }
 
 func TestAFailedRegenerationKeepsTheRunAndShowsTheError(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	for range llm.MaxAttempts {
 		fakeLLM(client).ReplyFor("content.sms", map[string]string{"body_text": "Kış " + strings.Repeat("indirimi ", 30)})
@@ -186,7 +186,7 @@ func TestAFailedRegenerationKeepsTheRunAndShowsTheError(t *testing.T) {
 }
 
 func TestApprovalWaitsForEveryPart(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	approveParts(t, client, c.ID, campaigns.PartPlan, campaigns.PartSegment)
 
@@ -203,7 +203,7 @@ func TestApprovalWaitsForEveryPart(t *testing.T) {
 }
 
 func TestAScheduledCampaignIsSentOnTime(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 
 	scheduleIn(t, client, run, c.ID, time.Hour)
@@ -234,7 +234,7 @@ func TestAScheduledCampaignIsSentOnTime(t *testing.T) {
 }
 
 func TestRescheduleMovesTheSendTime(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	scheduleIn(t, client, run, c.ID, time.Hour)
 
@@ -246,7 +246,7 @@ func TestRescheduleMovesTheSendTime(t *testing.T) {
 }
 
 func TestRevertTakesTheCampaignBackToReview(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	scheduleIn(t, client, run, c.ID, time.Hour)
 
@@ -264,7 +264,7 @@ func TestRevertTakesTheCampaignBackToReview(t *testing.T) {
 }
 
 func TestRevertIsRefusedOnceSendingStarted(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	scheduleIn(t, client, run, c.ID, time.Hour)
 	got := campaign(t, client, c.ID)
@@ -283,7 +283,7 @@ func TestRevertIsRefusedOnceSendingStarted(t *testing.T) {
 }
 
 func TestARateLimitRetriesTheStepAfterItsWait(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	if err := llm.SaveSettings(client.Context(), llm.Settings{Model: llm.Sonnet}); err != nil {
 		t.Fatal(err)
@@ -300,7 +300,7 @@ func TestARateLimitRetriesTheStepAfterItsWait(t *testing.T) {
 }
 
 func TestOutputThatKeepsBreakingTheRulesFailsTheCampaign(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	fake := fakeLLM(client)
 	for range llm.MaxAttempts {
 		fake.ReplyFor("plan", planning.Result{Status: planning.Ready})
@@ -326,7 +326,7 @@ func sentRun(t *testing.T, client *laraveltest.Client) (models.Campaign, *workfl
 }
 
 func TestTheResultsAreSummarisedWhenTheWindowEnds(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := sentRun(t, client)
 	fakeLLM(client).ReplyFor("summary", summaryReply())
 
@@ -339,7 +339,7 @@ func TestTheResultsAreSummarisedWhenTheWindowEnds(t *testing.T) {
 }
 
 func TestTheMarketerCanAskForTheSummarySooner(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := sentRun(t, client)
 	fakeLLM(client).ReplyFor("summary", summaryReply())
 
@@ -349,7 +349,7 @@ func TestTheMarketerCanAskForTheSummarySooner(t *testing.T) {
 }
 
 func TestAFailedSummaryIsShownAndTheRunFinishes(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := sentRun(t, client)
 	for range llm.MaxAttempts {
 		fakeLLM(client).ReplyFor("summary", insights.Output{Summary: "Kısa"})

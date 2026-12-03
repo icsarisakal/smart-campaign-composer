@@ -29,7 +29,7 @@ func contentInput(abTest bool) content.Input {
 }
 
 func TestGenerateSMSCorrectsAMessageThatIsTooLong(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	long := "Kış " + strings.Repeat("indirimi ", 20)
 	short := "Kışa %20 indirim, kod KIS20."
 	fake := llm.NewFake().Reply(map[string]string{"body_text": long}).Reply(map[string]string{"body_text": short})
@@ -66,7 +66,7 @@ func emailBlocks(subject string) content.EmailBlocks {
 }
 
 func TestGenerateEmailVariantBMustUseAnotherSubject(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	fake := llm.NewFake().Reply(emailBlocks("Kış setlerinde %20 indirim")).Reply(emailBlocks("Son 3 gün: KIS20 bitiyor"))
 
 	blocks, err := content.GenerateEmail(client.Context(), service(fake), content.EmailInput{
@@ -85,7 +85,7 @@ func TestGenerateEmailVariantBMustUseAnotherSubject(t *testing.T) {
 }
 
 func TestRenderAndStoreAnEmail(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	ctx := client.Context()
 	campaign := client.Create(factories.Campaign)
 	theme, err := content.DefaultTheme(ctx)
@@ -122,7 +122,7 @@ func TestRenderAndStoreAnEmail(t *testing.T) {
 }
 
 func TestStoreSMSRecordsItsEncodingAndParts(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	campaign := client.Create(factories.Campaign)
 	message := content.MeasureSMS("Kış indirimi başladı", brand.Defaults.SMSOptOut, sms.Audience{})
 
@@ -137,7 +137,7 @@ func TestStoreSMSRecordsItsEncodingAndParts(t *testing.T) {
 }
 
 func TestTheDefaultThemeShipsWithTheSchema(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.AssertDatabaseHas("brand_themes", db.Values{"name": "Varsayılan", "is_default": true})
 	client.AssertDatabaseCount("theme_revisions", 1)

@@ -41,7 +41,7 @@ func answerTask() llm.Task[answer] {
 }
 
 func TestGenerateReturnsAValidOutputAndRecordsTheCall(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	fake := llm.NewFake().Reply(answer{Answer: "ok"})
 
 	out, err := llm.Generate(client.Context(), service(fake), answerTask())
@@ -62,7 +62,7 @@ func TestGenerateReturnsAValidOutputAndRecordsTheCall(t *testing.T) {
 }
 
 func TestGenerateSendsTheProblemsBackAndAcceptsTheCorrection(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	fake := llm.NewFake().Reply(answer{Answer: "nope"}).Reply(answer{Answer: "ok"})
 
 	if _, err := llm.Generate(client.Context(), service(fake), answerTask()); err != nil {
@@ -78,7 +78,7 @@ func TestGenerateSendsTheProblemsBackAndAcceptsTheCorrection(t *testing.T) {
 }
 
 func TestGenerateGivesUpAfterTheLastCorrection(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	fake := llm.NewFake().Reply(answer{Answer: "a"}).Reply(answer{Answer: "b"}).Reply(answer{Answer: "c"})
 
 	_, err := llm.Generate(client.Context(), service(fake), answerTask())
@@ -91,7 +91,7 @@ func TestGenerateGivesUpAfterTheLastCorrection(t *testing.T) {
 }
 
 func TestGenerateFallsBackToTheFallbackModelOnARefusal(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	fake := llm.NewFake().Fail(&llm.RefusalError{Category: "cyber"}).Reply(answer{Answer: "nope"}).Reply(answer{Answer: "ok"})
 
 	if _, err := llm.Generate(client.Context(), service(fake), answerTask()); err != nil {
@@ -108,7 +108,7 @@ func TestGenerateFallsBackToTheFallbackModelOnARefusal(t *testing.T) {
 }
 
 func TestGenerateReturnsTheErrorWhenTheFallbackIsOff(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	if err := llm.SaveSettings(client.Context(), llm.Settings{Model: llm.Haiku}); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestGenerateReturnsTheErrorWhenTheFallbackIsOff(t *testing.T) {
 }
 
 func TestSaveSettingsTurnsOffAFallbackThatMatchesTheModel(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	ctx := client.Context()
 
 	if err := llm.SaveSettings(ctx, llm.Settings{Model: llm.Sonnet, Fallback: llm.Sonnet}); err != nil {

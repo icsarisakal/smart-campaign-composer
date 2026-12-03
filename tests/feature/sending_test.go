@@ -65,7 +65,7 @@ func messagesOf(t *testing.T, client *laraveltest.Client, campaignID int64) []mo
 }
 
 func TestStartingToSendWritesAMessagePerReachableCustomerAndChannel(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsOnly := smsCustomer(client, "Ankara", false)
 	both := smsCustomer(client, "Ankara", true)
 	client.Create(factories.Customer, func(c *models.Customer) { c.City = new("Ankara") })
@@ -103,7 +103,7 @@ func TestStartingToSendWritesAMessagePerReachableCustomerAndChannel(t *testing.T
 }
 
 func TestAnABTestSplitsEmailRecipientsByAStableHash(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	for range 60 {
 		smsCustomer(client, "Ankara", true)
 	}
@@ -138,7 +138,7 @@ func TestAnABTestSplitsEmailRecipientsByAStableHash(t *testing.T) {
 }
 
 func TestACancelledCampaignIsNotSent(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	c, _ := scheduledCampaign(t, client, []models.Channel{models.SMS}, false)
 	if err := campaigns.Cancel(client.Context(), c.ID); err != nil {
@@ -184,7 +184,7 @@ func message(t *testing.T, client *laraveltest.Client, id int64) models.Message 
 }
 
 func TestASendChunkPersonalisesAndSendsEachMessageOnce(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	customer := smsCustomer(client, "Ankara", false)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
 	if _, err := db.Table("campaign_contents").WhereEq("campaign_id", c.ID).
@@ -207,7 +207,7 @@ func TestASendChunkPersonalisesAndSendsEachMessageOnce(t *testing.T) {
 }
 
 func TestASendChunkFillsTheNameAndUnsubscribeLinkOfAnEmail(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	customer := smsCustomer(client, "Ankara", true)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.Email})
 
@@ -227,7 +227,7 @@ func TestASendChunkFillsTheNameAndUnsubscribeLinkOfAnEmail(t *testing.T) {
 }
 
 func TestASendChunkFailsARejectedMessageAndGoesOn(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	rejected := smsCustomer(client, "Ankara", false)
 	smsCustomer(client, "Ankara", false)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
@@ -243,7 +243,7 @@ func TestASendChunkFailsARejectedMessageAndGoesOn(t *testing.T) {
 }
 
 func TestASendChunkGoesOnPastAMessageTheProviderCannotTakeAndRetriesIt(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	busy := smsCustomer(client, "Ankara", false)
 	smsCustomer(client, "Ankara", false)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
@@ -260,7 +260,7 @@ func TestASendChunkGoesOnPastAMessageTheProviderCannotTakeAndRetriesIt(t *testin
 }
 
 func TestASendChunkStopsWhenTheProviderKeepsFailing(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	for range 7 {
 		customer := smsCustomer(client, "Ankara", false)
 		providerFake(client).FailFor(*customer.Phone, &delivery.TransientError{Err: errors.New("503")})
@@ -276,7 +276,7 @@ func TestASendChunkStopsWhenTheProviderKeepsFailing(t *testing.T) {
 }
 
 func TestASendChunkGoesBackOnTheQueueAtTheRateLimit(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	smsCustomer(client, "Ankara", false)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
@@ -295,7 +295,7 @@ func TestASendChunkGoesBackOnTheQueueAtTheRateLimit(t *testing.T) {
 }
 
 func TestASendChunkSkipsMessagesThatMayNoLongerBeSent(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	withdrawn := smsCustomer(client, "Ankara", false)
 	suppressed := smsCustomer(client, "Ankara", false)
 	capped := smsCustomer(client, "Ankara", false)
@@ -320,7 +320,7 @@ func TestASendChunkSkipsMessagesThatMayNoLongerBeSent(t *testing.T) {
 }
 
 func TestASendChunkSendsNothingForACancelledCampaign(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
 	if _, err := db.Table("campaigns").WhereEq("id", c.ID).Update(client.Context(), db.Values{"status": models.Cancelled}); err != nil {
@@ -336,7 +336,7 @@ func TestASendChunkSendsNothingForACancelledCampaign(t *testing.T) {
 }
 
 func TestCancellingDuringSendingSkipsTheRestAndStopsTheBatch(t *testing.T) {
-	client := tests.New(t, laraveltest.Queue("database"))
+	client := tests.SignedIn(t, laraveltest.Queue("database"))
 	smsCustomer(client, "Ankara", false)
 	smsCustomer(client, "Ankara", false)
 	c, _ := queuedCampaign(t, client, []models.Channel{models.SMS})
@@ -357,7 +357,7 @@ func TestCancellingDuringSendingSkipsTheRestAndStopsTheBatch(t *testing.T) {
 }
 
 func TestACampaignWithEveryMessageFailedIsStillSent(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	customer := smsCustomer(client, "Ankara", false)
 	c, run := scheduledCampaign(t, client, []models.Channel{models.SMS}, false)
 	providerFake(client).FailFor(*customer.Phone, &delivery.PermanentError{Reason: "invalid phone number"})

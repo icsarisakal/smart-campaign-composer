@@ -67,7 +67,7 @@ func cityIn(cities string) segment.Condition {
 }
 
 func TestPreviewMatchesCartAbandonersInTheWindow(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 
 	abandoner := smsCustomer(client, "İstanbul", false)
@@ -91,7 +91,7 @@ func TestPreviewMatchesCartAbandonersInTheWindow(t *testing.T) {
 }
 
 func TestPreviewCountsEventsWithAPropertyFilter(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 
 	fan := smsCustomer(client, "İzmir", false)
@@ -113,7 +113,7 @@ func TestPreviewCountsEventsWithAPropertyFilter(t *testing.T) {
 }
 
 func TestPreviewCombinesConditionsWithAnyOrAll(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "İstanbul", false)
 	smsCustomer(client, "Ankara", false)
 	smsCustomer(client, "İzmir", false)
@@ -132,7 +132,7 @@ func TestPreviewCombinesConditionsWithAnyOrAll(t *testing.T) {
 }
 
 func TestPreviewSplitsTheAudienceByConsentAddressAndFrequencyCap(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 
 	smsCustomer(client, "Ankara", true)
@@ -161,7 +161,7 @@ func TestPreviewSplitsTheAudienceByConsentAddressAndFrequencyCap(t *testing.T) {
 }
 
 func TestPreviewLeavesOutSuppressedAddresses(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	bounced := smsCustomer(client, "Ankara", true)
 	suppress(t, client, models.SMS, *bounced.Phone)
@@ -181,7 +181,7 @@ func suppress(t *testing.T, client *laraveltest.Client, ch models.Channel, addre
 }
 
 func TestPreviewTreatsNeverOrderedCustomersWithHasOrdered(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	now := client.Now().UTC()
 	never := smsCustomer(client, "İzmir", false)
 	lapsed := smsCustomer(client, "İzmir", false)
@@ -204,7 +204,7 @@ func TestPreviewTreatsNeverOrderedCustomersWithHasOrdered(t *testing.T) {
 }
 
 func TestPreviewWarnsAboutAnEmptyAudience(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "İzmir", false)
 
 	preview := runPreview(t, client, segmentOf(segment.All, []segment.Condition{
@@ -217,7 +217,7 @@ func TestPreviewWarnsAboutAnEmptyAudience(t *testing.T) {
 }
 
 func TestRefreshRecordsTheReachableSize(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	def := segmentOf(segment.All, []segment.Condition{cityIn(`["Ankara"]`)}, nil)
 	raw, _ := json.Marshal(def)
@@ -239,7 +239,7 @@ func TestRefreshRecordsTheReachableSize(t *testing.T) {
 }
 
 func TestGenerateSegmentCorrectsAFieldOutsideTheCatalog(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	catalog, err := segment.Load(client.Context())
 	if err != nil {

@@ -10,7 +10,7 @@ import (
 
 func TestCustomersSeederBuildsCustomersWithConsentsEventsAndMetrics(t *testing.T) {
 	t.Setenv("SEED_CUSTOMERS", "50")
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Seed("customers")
 
@@ -35,7 +35,7 @@ func TestCustomersSeederBuildsCustomersWithConsentsEventsAndMetrics(t *testing.T
 
 func TestCustomersSeederLeavesASeededDatabaseAlone(t *testing.T) {
 	t.Setenv("SEED_CUSTOMERS", "20")
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Seed("customers")
 	client.Seed("customers")

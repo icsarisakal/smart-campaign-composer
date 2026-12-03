@@ -17,4 +17,5 @@ var All = []db.Migration{
 	{Name: "2026_12_03_181041_add_review_state_to_campaigns", Run: addReviewStateToCampaigns},
 	{Name: "2026_12_03_213000_add_sending_state", Run: addSendingState},
 	{Name: "2026_12_03_224500_add_campaign_summaries", Run: addCampaignSummaries},
+	{Name: "2026_12_04_090000_add_user_access", Run: addUserAccess},
 }

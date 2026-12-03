@@ -3,9 +3,12 @@ package tests
 import (
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
+	"app/database/factories"
+	"app/models"
 )
 
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
@@ -35,4 +38,20 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)
+}
+
+// SignedIn is New with the admin signed in, for tests of pages and actions that are not
+// about who may use them.
+func SignedIn(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	client := New(t, with...)
+	admin := client.Create(factories.User, factories.Admin)
+
+	return client.ActingAs(&admin)
+}
+
+// UserWith creates a user who holds only permissions.
+func UserWith(client *laraveltest.Client, permissions ...models.Permission) models.User {
+	return client.Create(factories.User, func(u *models.User) {
+		u.Permissions = db.NewJSON(append([]models.Permission{}, permissions...))
+	})
 }

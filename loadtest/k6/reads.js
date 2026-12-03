@@ -2,8 +2,12 @@
 // and trying segments on the Segment Lab, at the same time. Run it alone, or while
 // make load-send is sending to see reads and sending compete for the database.
 //
-//   make k6-reads CAMPAIGN_ID=2 VUS=20
-import { check, sleep } from 'k6';
+//   make k6-reads CAMPAIGN_ID=2 VUS=20 LOAD_EMAIL=… LOAD_PASSWORD=…
+//
+// The pages need a signed-in user: each virtual user signs in once with LOAD_EMAIL and
+// LOAD_PASSWORD (a user with the dashboard, campaign and Segment Lab permissions and
+// without two-factor authentication), then keeps its session cookie.
+import { check, fail, sleep } from 'k6';
 import http from 'k6/http';
 
 const base = __ENV.BASE_URL || 'http://app:8000';
@@ -29,7 +33,34 @@ export const options = {
     },
 };
 
+let signedIn = false;
+
+function xsrf() {
+    const jar = http.cookieJar();
+    let token = jar.cookiesForURL(base)['XSRF-TOKEN'];
+    if (!token) {
+        http.get(`${base}/login`, { headers: inertia, tags: { name: 'GET /login' } });
+        token = jar.cookiesForURL(base)['XSRF-TOKEN'];
+    }
+    return decodeURIComponent(token[0]);
+}
+
+function signIn() {
+    if (signedIn) {
+        return;
+    }
+    const res = http.post(`${base}/login`, JSON.stringify({ email: __ENV.LOAD_EMAIL, password: __ENV.LOAD_PASSWORD }), {
+        headers: { ...inertia, 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf() },
+        tags: { name: 'POST /login' },
+    });
+    if (res.status !== 200 || res.url.endsWith('/login')) {
+        fail('sign-in failed: set LOAD_EMAIL and LOAD_PASSWORD to a user without two-factor authentication');
+    }
+    signedIn = true;
+}
+
 function page(path, name) {
+    signIn();
     const res = http.get(`${base}${path}`, { headers: inertia, tags: { name } });
     check(res, { 'page loaded': (r) => r.status === 200 && r.json('component') !== undefined });
     sleep(1);
@@ -49,12 +80,7 @@ const cities = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya'];
 // segments previews a definition the way the Segment Lab does: a CSRF-protected
 // form post that redirects back to the lab with the preview.
 export function segments() {
-    const jar = http.cookieJar();
-    let token = jar.cookiesForURL(base)['XSRF-TOKEN'];
-    if (!token) {
-        http.get(`${base}/segments/lab`, { headers: inertia, tags: { name: 'GET /segments/lab' } });
-        token = jar.cookiesForURL(base)['XSRF-TOKEN'];
-    }
+    signIn();
 
     const definition = JSON.stringify({
         version: 1,
@@ -69,7 +95,7 @@ export function segments() {
         headers: {
             ...inertia,
             'Content-Type': 'application/json',
-            'X-XSRF-TOKEN': decodeURIComponent(token[0]),
+            'X-XSRF-TOKEN': xsrf(),
             Referer: `${base}/segments/lab`,
         },
         tags: { name: 'POST /segments/lab/previews' },

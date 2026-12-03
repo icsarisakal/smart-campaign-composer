@@ -23,7 +23,7 @@ import (
 )
 
 func TestCreatingACampaignStartsItsWorkflow(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	started := workflowtest.New(client)
 
 	client.Post("/campaigns", url.Values{"brief": {"Ankara'daki müşterilere kış indirimi SMS'i"}})
@@ -39,13 +39,13 @@ func TestCreatingACampaignStartsItsWorkflow(t *testing.T) {
 }
 
 func TestABriefIsRequired(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Post("/campaigns", url.Values{"brief": {"kısa"}}).AssertInvalid("brief")
 }
 
 func TestTheReviewScreenShowsEveryPart(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 
 	client.Get(fmt.Sprintf("/campaigns/%d", c.ID)).
@@ -61,7 +61,7 @@ func TestTheReviewScreenShowsEveryPart(t *testing.T) {
 }
 
 func TestTheReviewScreenCountsASendingCampaignsMessages(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	smsCustomer(client, "Ankara", false)
 	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
@@ -78,7 +78,7 @@ func TestTheReviewScreenCountsASendingCampaignsMessages(t *testing.T) {
 }
 
 func TestPartsAreApprovedOneByOne(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 
 	client.Post(fmt.Sprintf("/campaigns/%d/approvals", c.ID), url.Values{"part": {"plan"}, "decision": {"approved"}}).
@@ -88,14 +88,14 @@ func TestPartsAreApprovedOneByOne(t *testing.T) {
 }
 
 func TestScheduleIsRefusedUntilEveryPartIsApproved(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 
 	client.Post(fmt.Sprintf("/campaigns/%d/schedule", c.ID), url.Values{"when": {"now"}}).AssertInvalid("schedule")
 }
 
 func TestApprovingSchedulesThroughTheWorkflow(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 	approveParts(t, client, c.ID, campaigns.PartPlan, campaigns.PartSegment, campaigns.PartSMS)
 	later := client.Now().Add(48 * time.Hour).In(istanbul(t)).Format("2006-01-02T15:04")
@@ -118,7 +118,7 @@ func TestApprovingSchedulesThroughTheWorkflow(t *testing.T) {
 }
 
 func TestRevertIsRefusedOnTheScreenOnceSendingStarted(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	scheduleIn(t, client, run, c.ID, time.Hour)
 	got := campaign(t, client, c.ID)
@@ -131,7 +131,7 @@ func TestRevertIsRefusedOnTheScreenOnceSendingStarted(t *testing.T) {
 }
 
 func TestRegeneratingAPartGoesThroughTheWorkflow(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 	fakeLLM(client).ReplyFor("content.sms", map[string]string{"body_text": "Kış geldi, %20 indirim seni bekliyor."})
 
@@ -148,7 +148,7 @@ func TestRegeneratingAPartGoesThroughTheWorkflow(t *testing.T) {
 }
 
 func TestEditingTheSMSChecksItsSize(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 	path := fmt.Sprintf("/campaigns/%d/contents/%d", c.ID, smsContent(t, client, c.ID).ID)
 
@@ -161,7 +161,7 @@ func TestEditingTheSMSChecksItsSize(t *testing.T) {
 }
 
 func TestEditingThePlanMarksTheRestStale(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 
 	client.PutJSON(fmt.Sprintf("/campaigns/%d/plan", c.ID), map[string]any{
@@ -178,7 +178,7 @@ func TestEditingThePlanMarksTheRestStale(t *testing.T) {
 }
 
 func TestAnsweringQuestionsResumesTheWorkflow(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	fake := fakeLLM(client)
 	fake.ReplyFor("plan", planning.Result{Status: planning.NeedsClarification, Questions: []planning.Question{
@@ -200,7 +200,7 @@ func TestAnsweringQuestionsResumesTheWorkflow(t *testing.T) {
 }
 
 func TestCancellingStopsTheCampaignAndItsRun(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := reviewedCampaign(t, client)
 	got := campaign(t, client, c.ID)
 	if err := model.Update(client.Context(), &got, db.Values{"workflow_run_id": string(run.ID())}); err != nil {
@@ -238,7 +238,7 @@ func istanbul(t *testing.T) *time.Location {
 }
 
 func TestAskingForASummaryResumesTheWaitingRun(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := sentRun(t, client)
 	queued := queuetest.New(client)
 
@@ -251,7 +251,7 @@ func TestAskingForASummaryResumesTheWaitingRun(t *testing.T) {
 }
 
 func TestAskingForAnotherSummaryQueuesAJob(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := sentRun(t, client)
 	fakeLLM(client).ReplyFor("summary", summaryReply())
 	run.Resume(workflows.SummarizeFor(c.ID), true).AssertCompleted()
@@ -263,7 +263,7 @@ func TestAskingForAnotherSummaryQueuesAJob(t *testing.T) {
 }
 
 func TestADraftCannotBeSummarised(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 
 	client.From(fmt.Sprintf("/campaigns/%d", c.ID)).Post(fmt.Sprintf("/campaigns/%d/summaries", c.ID), nil).
@@ -273,7 +273,7 @@ func TestADraftCannotBeSummarised(t *testing.T) {
 }
 
 func TestTheReviewScreenShowsASentCampaignsResultsAndSummary(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, run := sentRun(t, client)
 	fakeLLM(client).ReplyFor("summary", summaryReply())
 	run.Resume(workflows.SummarizeFor(c.ID), true).AssertCompleted()
@@ -289,7 +289,7 @@ func TestTheReviewScreenShowsASentCampaignsResultsAndSummary(t *testing.T) {
 }
 
 func TestTheReviewScreenShowsTheCampaignsTimeline(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 	approveParts(t, client, c.ID, campaigns.PartPlan)
 
@@ -300,7 +300,7 @@ func TestTheReviewScreenShowsTheCampaignsTimeline(t *testing.T) {
 }
 
 func TestTheAuditPageFiltersByEntityAndActor(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := reviewedCampaign(t, client)
 	approveParts(t, client, c.ID, campaigns.PartPlan)
 

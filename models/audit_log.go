@@ -22,6 +22,7 @@ type AuditLog struct {
 	EntityID   int64                   `json:"entity_id"`
 	Action     string                  `json:"action"`
 	Actor      Actor                   `json:"actor"`
+	UserID     *int64                  `json:"user_id"`
 	Diff       db.JSON[map[string]any] `json:"diff"`
 	CreatedAt  time.Time               `json:"created_at"`
 }

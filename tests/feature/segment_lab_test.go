@@ -13,7 +13,7 @@ import (
 )
 
 func TestTheSegmentLabShowsTheCatalogAndAnExample(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 
 	client.Get("/segments/lab").
@@ -25,7 +25,7 @@ func TestTheSegmentLabShowsTheCatalogAndAnExample(t *testing.T) {
 }
 
 func TestTheSegmentLabPreviewsADefinition(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	def, _ := json.Marshal(segmentOf(segment.All, []segment.Condition{cityIn(`["Ankara"]`)}, nil))
 
@@ -36,7 +36,7 @@ func TestTheSegmentLabPreviewsADefinition(t *testing.T) {
 }
 
 func TestTheSegmentLabRejectsADefinitionOutsideTheCatalog(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.Post("/segments/lab/previews", url.Values{"definition": {`{"version":1,"channels":["sms"],"match":"all",` +
 		`"conditions":[{"field":"password","operator":"eq","value":"x"}],"events":[],"exclude":{"no_consent":true,"freq_cap_days":7}}`}}).
@@ -46,7 +46,7 @@ func TestTheSegmentLabRejectsADefinitionOutsideTheCatalog(t *testing.T) {
 }
 
 func TestTheSegmentLabDraftsADefinitionWithClaude(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	fake := services.From(client.Context()).LLM.Client.(*llm.Fake)
 	fake.Reply(segmentOf(segment.All, []segment.Condition{cityIn(`["Ankara"]`)}, nil, models.SMS, models.Email))
@@ -69,7 +69,7 @@ func TestTheSegmentLabDraftsADefinitionWithClaude(t *testing.T) {
 }
 
 func TestTheSegmentLabExplainsWhenClaudeIsUnavailable(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	if err := llm.SaveSettings(client.Context(), llm.Settings{Model: llm.Sonnet}); err != nil {
 		t.Fatal(err)

@@ -9,7 +9,7 @@ import (
 )
 
 func TestTheDashboardSumsTheCampaignsSentInThePeriod(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	c, _ := sentRun(t, client)
 	m := messagesOf(t, client, c.ID)[0]
 	report(t, client, m, map[string]any{"amount": 99.9}, models.EventDelivered, models.EventClicked, models.EventConverted)
@@ -30,7 +30,7 @@ func TestTheDashboardSumsTheCampaignsSentInThePeriod(t *testing.T) {
 }
 
 func TestTheDashboardLeavesOutCampaignsBeforeThePeriod(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	sentRun(t, client)
 	client.Travel(10 * 24 * time.Hour)
 

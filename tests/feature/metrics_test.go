@@ -12,7 +12,7 @@ import (
 )
 
 func TestSendingCountsMessagesAndProviderCalls(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	before := testutil.ToFloat64(metrics.MessagesSent.WithLabelValues("sms", "sent"))
 
 	sentRun(t, client)
@@ -23,7 +23,7 @@ func TestSendingCountsMessagesAndProviderCalls(t *testing.T) {
 }
 
 func TestClaudeCallsAreCountedWithTheirTokens(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	before := testutil.ToFloat64(metrics.LLMRequests.WithLabelValues("plan", "claude-opus-5-5", "succeeded"))
 
 	reviewedCampaign(t, client)
@@ -34,7 +34,7 @@ func TestClaudeCallsAreCountedWithTheirTokens(t *testing.T) {
 }
 
 func TestTheMetricsEndpointServesTheDatabaseGauges(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	reviewedCampaign(t, client)
 	if err := client.Tick("metrics.refresh"); err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestTheMetricsEndpointServesTheDatabaseGauges(t *testing.T) {
 }
 
 func TestWebhookOutcomesAreCounted(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	m := sentMessage(client, models.SMS)
 	before := testutil.ToFloat64(metrics.WebhookEvents.WithLabelValues("sms", "delivered", "recorded"))
 

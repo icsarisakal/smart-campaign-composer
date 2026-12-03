@@ -18,6 +18,7 @@ interface Entry {
     entity_id: number;
     action: string;
     actor: Actor;
+    user_id: number | null;
     diff: Record<string, unknown>;
     created_at: string;
 }
@@ -34,6 +35,7 @@ const entityLabels: Record<string, string> = {
     brand_theme: 'Tema',
     customer: 'Müşteri',
     suppression: 'Kara liste',
+    user: 'Kullanıcı',
 };
 
 function entityLink(e: Entry) {
@@ -42,6 +44,9 @@ function entityLink(e: Entry) {
     }
     if (e.entity_type === 'brand_theme') {
         return `/themes/${e.entity_id}`;
+    }
+    if (e.entity_type === 'user') {
+        return `/users/${e.entity_id}/edit`;
     }
     return null;
 }
@@ -53,7 +58,9 @@ export default function Index({
     more,
     filters,
     entity_types,
+    users,
 }: {
+    users: Record<string, string>;
     entries: Entry[];
     page: number;
     more: boolean;
@@ -171,7 +178,14 @@ export default function Index({
                                     </td>
                                     <td className={`${td} font-mono text-xs`}>{e.action}</td>
                                     <td className={td}>
-                                        <ActorBadge actor={e.actor} />
+                                        <div className="flex flex-col items-start gap-1">
+                                            <ActorBadge actor={e.actor} />
+                                            {e.user_id !== null && (
+                                                <span className="text-xs text-ink-muted">
+                                                    {users[String(e.user_id)] ?? `#${e.user_id}`}
+                                                </span>
+                                            )}
+                                        </div>
                                     </td>
                                     <td className={td}>
                                         {Object.keys(e.diff).length > 0 && (

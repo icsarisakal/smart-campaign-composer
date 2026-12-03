@@ -7,7 +7,7 @@ import (
 )
 
 func TestABrowserErrorIsLogged(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.PostJSON("/api/client-errors", map[string]string{
 		"message": "Cannot read properties of undefined", "stack": "at ResultsPanel", "url": "http://127.0.0.1:8000/campaigns/2", "source": "boundary",
@@ -15,13 +15,13 @@ func TestABrowserErrorIsLogged(t *testing.T) {
 }
 
 func TestAnEmptyBrowserErrorIsRejected(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 
 	client.PostJSON("/api/client-errors", map[string]string{"stack": "x"}).AssertUnprocessable()
 }
 
 func TestBrowserErrorsAreThrottled(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	for range 30 {
 		client.PostJSON("/api/client-errors", map[string]string{"message": "loop"}).AssertNoContent()
 	}

@@ -35,7 +35,7 @@ func markSent(t *testing.T, client *laraveltest.Client, id int64) {
 }
 
 func TestASummaryIsWrittenFromTheCampaignsResults(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	for range 3 {
 		smsCustomer(client, "Ankara", false)
 	}
@@ -69,7 +69,7 @@ func TestASummaryIsWrittenFromTheCampaignsResults(t *testing.T) {
 }
 
 func TestASummaryComparesWithEarlierCampaigns(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	earlier, earlierMessages := sentCampaign(t, client, []models.Channel{models.SMS}, false)
 	markSent(t, client, earlier.ID)
@@ -91,7 +91,7 @@ func TestASummaryComparesWithEarlierCampaigns(t *testing.T) {
 }
 
 func TestACampaignThatReachedNoOneIsSummarisedWithoutClaude(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	c, _ := scheduledCampaign(t, client, []models.Channel{models.SMS}, false)
 	markSent(t, client, c.ID)
@@ -113,7 +113,7 @@ func TestASummaryOutsideTheLimitsIsSentBackToClaude(t *testing.T) {
 }
 
 func TestOnlyASentCampaignIsSummarised(t *testing.T) {
-	client := tests.New(t)
+	client := tests.SignedIn(t)
 	smsCustomer(client, "Ankara", false)
 	c, _ := scheduledCampaign(t, client, []models.Channel{models.SMS}, false)
 
