@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 
 const navigation = [
     { href: '/segments/lab', label: 'Segment Lab' },
+    { href: '/themes', label: 'Temalar' },
+    { href: '/settings/brand', label: 'Marka' },
     { href: '/settings/ai', label: 'AI ayarları' },
 ];
 
