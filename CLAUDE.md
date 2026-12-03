@@ -11,6 +11,7 @@ Pazarlamacının doğal dille yazdığı kampanya isteğini Claude API ile hedef
 - **Backend:** Laravel Go (beta, sürüm `go.mod`'da sabit). Frontend: Inertia + React + TypeScript + Tailwind.
 - **Veritabanı:** PostgreSQL. Kuyruk: Laravel Go `database` sürücüsü. Kampanya akışı: Laravel Go Workflows.
 - **Observability:** Grafana, Loki, Tempo, Prometheus, Alloy. Stres testi: k6.
+- **Tasarım kararları:** `docs/design.md` (modüller, veri modeli, DTO'lar, workflow, log stratejisi, uygulama sırası). Bir işe başlamadan önce ilgili bölümü oku. Bir karar değişirse aynı commit'te bu dokümanı da güncelle.
 
 ## 1. Kapsam ve gizlilik (en öncelikli kural)
 
