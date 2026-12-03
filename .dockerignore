@@ -1,0 +1,31 @@
+# Secrets and local config never enter an image.
+.env
+.env.*
+!.env.example
+dbhub.toml
+
+# Session exports, tooling and VCS
+ai-sessions
+.claude
+.agents
+.git
+graphify-out
+docs
+.DS_Store
+
+# Build outputs and dependencies are rebuilt inside the image.
+/app
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+storage/framework/air*
+storage/logs/*
+!storage/logs/.gitignore
+
+# Container and observability config is mounted, not baked in.
+Dockerfile
+.dockerignore
+compose*.yaml
+observability
+Makefile
