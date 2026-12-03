@@ -1,0 +1,13 @@
+# Export'larda ek olarak maskelenecek terimler: her satira bir terim.
+# Bu dosyayi mask-terms.txt adiyla kopyala. mask-terms.txt .gitignore'dadir ve repoya girmez.
+#
+# Buraya yaz:
+#   - Gercek kisi adlari (senin adin, ekip arkadaslari)
+#   - Bilgisayarindaki diger sirket ve proje adlari
+#   - Ic alan adlari, sunucu adlari
+#
+# Buyuk/kucuk harf duyarsizdir. # ile baslayan satirlar yok sayilir.
+#
+# Ornek:
+# Ornek Sirket A.S.
+# ornek-ic-proje
