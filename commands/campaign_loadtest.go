@@ -105,14 +105,14 @@ func (l *CampaignLoadTest) report(ctx context.Context, c *console.Console, campa
 		Sent     int64
 		Failed   int64
 		Skipped  int64
-		Attempts int64
+		Retried  int64
 		Seconds  float64
 	}
 	rows, err := db.Select[row](ctx, `select channel, count(*) as messages,
 			count(*) filter (where provider_msg_id is not null) as sent,
 			count(*) filter (where status = 'failed') as failed,
 			count(*) filter (where status = 'skipped') as skipped,
-			coalesce(sum(attempts), 0) as attempts,
+			coalesce(sum(greatest(attempts - 1, 0)), 0) as retried,
 			coalesce(extract(epoch from max(sent_at) - min(sent_at)), 0)::float8 as seconds
 		from messages where campaign_id = ? group by channel order by channel desc`, campaignID)
 	if err != nil {
@@ -127,7 +127,7 @@ func (l *CampaignLoadTest) report(ctx context.Context, c *console.Console, campa
 		}
 		table = append(table, []string{
 			r.Channel, fmt.Sprint(r.Messages), fmt.Sprint(r.Sent), fmt.Sprint(r.Failed), fmt.Sprint(r.Skipped),
-			fmt.Sprint(r.Attempts - r.Sent - r.Failed), fmt.Sprintf("%.0f s", r.Seconds), fmt.Sprintf("%.1f/s", rate),
+			fmt.Sprint(r.Retried), fmt.Sprintf("%.0f s", r.Seconds), fmt.Sprintf("%.1f/s", rate),
 		})
 	}
 	c.Table([]string{"Channel", "Messages", "Sent", "Failed", "Skipped", "Retried", "First to last send", "Rate"}, table)

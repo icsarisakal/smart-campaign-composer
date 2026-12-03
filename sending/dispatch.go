@@ -27,23 +27,23 @@ func SentFor(campaignID int64) workflow.Token[bool] {
 // Dispatch queues the campaign's messages as one batch of SendChunk jobs and keeps
 // the batch's ID on the campaign. It dispatches once: when the campaign already has
 // a batch, it does nothing.
+//
+// Each chunk holds one channel's messages, and the channels take turns in the batch.
+// Every channel has a rate limit of its own, so workers busy with SMS chunks alone
+// would leave the e-mail rate unused until the SMS was done.
 func Dispatch(ctx context.Context, id int64) error {
 	c, err := model.Find[models.Campaign](ctx, id)
 	if err != nil || c.SendBatchID != nil {
 		return err
 	}
 
-	ids, err := db.Table("messages").WhereEq("campaign_id", id).WhereEq("status", models.MessageQueued).
-		OrderBy("id").Pluck[int64](ctx, "id")
-	if err != nil || len(ids) == 0 {
+	messages, err := db.Select[queuedMessage](ctx, `select id, channel from messages
+		where campaign_id = ? and status = 'queued' order by id`, id)
+	if err != nil || len(messages) == 0 {
 		return err
 	}
 
-	size := max(delivery.From(ctx).ChunkSize, 1)
-	var chunks []any
-	for from := 0; from < len(ids); from += size {
-		chunks = append(chunks, SendChunk{CampaignID: id, MessageIDs: ids[from:min(from+size, len(ids))]})
-	}
+	chunks := Chunks(id, messages, max(delivery.From(ctx).ChunkSize, 1))
 
 	batch, err := queue.NewBatch(chunks...).
 		Name(fmt.Sprintf("campaign %d send", id)).
@@ -53,11 +53,45 @@ func Dispatch(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	slog.InfoContext(ctx, "campaign send dispatched", "campaign_id", id, "messages", len(ids), "chunks", len(chunks))
+	slog.InfoContext(ctx, "campaign send dispatched", "campaign_id", id, "messages", len(messages), "chunks", len(chunks))
 
 	_, err = model.Query[models.Campaign]().WhereEq("id", id).Update(ctx, db.Values{"send_batch_id": string(batch)})
 
 	return err
+}
+
+type queuedMessage struct {
+	ID      int64
+	Channel models.Channel
+}
+
+// Chunks cuts each channel's messages, in order, into chunks of size, and lays the
+// channels' chunks out in turn: SMS, e-mail, SMS, e-mail...
+func Chunks(campaignID int64, messages []queuedMessage, size int) []any {
+	byChannel := map[models.Channel][]int64{}
+	var order []models.Channel
+	for _, m := range messages {
+		if _, seen := byChannel[m.Channel]; !seen {
+			order = append(order, m.Channel)
+		}
+		byChannel[m.Channel] = append(byChannel[m.Channel], m.ID)
+	}
+
+	var chunks []any
+	for offset := 0; ; offset += size {
+		added := false
+		for _, ch := range order {
+			ids := byChannel[ch]
+			if offset >= len(ids) {
+				continue
+			}
+			chunks = append(chunks, SendChunk{CampaignID: campaignID, MessageIDs: ids[offset:min(offset+size, len(ids))]})
+			added = true
+		}
+		if !added {
+			return chunks
+		}
+	}
 }
 
 // Finished reports whether every chunk of the campaign's send has run, whether or
