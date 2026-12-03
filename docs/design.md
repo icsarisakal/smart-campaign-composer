@@ -152,26 +152,28 @@ Taslak / Planlandı / gönderim sırası ──▶ İptal
 
 ## 7. Kampanya workflow'u: `campaigns.lifecycle`
 
-Her kampanya bir workflow run'ıdır. UI'daki durumu `campaigns.status` tutar.
+Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce` anahtarı `campaigns.<id>`). İş durumunu `campaigns.status` (draft/scheduled/sent/cancelled), ekrandaki aşamayı `campaigns.stage` (generating, clarifying, review, scheduled, ready_to_send, failed, cancelled) tutar. Parça onayları `campaigns.plan_approval`, `campaigns.segment_approval` ve `campaign_contents.approval`'dadır.
+
+**Komut kanalı:** Tek bir inbox, `campaigns.<id>.commands`. Run başlarken token'ı claim eder; Claude yazarken gelen komutlar sırasını bekler. Komutlar: `regenerate {part, feedback}`, `approve {scheduled_at}`, `reschedule {scheduled_at}`, `revert`. O fazda anlamı olmayan komut yok sayılır. **İptal** inbox'tan geçmez: handler kampanyayı satır kilidiyle iptal eder ve `workflow.Cancel` çağırır; çalışan step biter, sonra hiçbir step başlamaz.
 
 **Faz 1 · Üretim (Taslak)**
-- `plan` step'i çalışır. Brief eksikse `WaitFor clarify` ile kullanıcının cevapları beklenir, ardından plan yeniden üretilir.
-- `segment` step'i çalışır.
+- `plan.<n>` step'i çalışır. Brief eksikse sorular `campaigns.clarifications`'a yeni tur olarak yazılır, aşama `clarifying` olur ve `WaitFor campaigns.<id>.answers.<n>` beklenir. Cevapları handler kaydeder ve token'ı resume eder; plan tüm cevaplarla yeniden üretilir. En fazla 3 tur; sonra run başarısız olur.
+- `segment` step'i çalışır (önizleme ve `estimated_size` dahil).
 - `content.sms`, `content.email.A` ve `content.email.B` paralel çalışır (`run.Go`). B sadece A/B açıksa çalışır.
+- `open review` step'i aşamayı `review` yapar.
 
 **Faz 2 · Onay döngüsü (Taslak, süresiz bekler)**
-- `Inbox: review` kararları dinler.
-  - `regenerate`: `regenerate.<parça>.<n>` step'i çalışır.
-  - `approve`: Faz 3'e geçilir.
-  - `cancel`: run biter.
+- `regenerate`: `regenerate.<parça>.<n>` step'i çalışır; handler önce aşamayı `generating` yapar, ekran 2 saniyede bir yoklar (polling; WebSocket yok). Kurala uymayan çıktı ya da ret step'i kalıcı olarak düşürür; run çökmez, `regenerate.<parça>.<n>.failed` step'i hatayı `last_error`'a yazar ve onay ekranı açık kalır.
+  - **Plan yeniden üretilirse** (ya da elle düzenlenirse) segment ve içerik otomatik yeniden üretilmez; `segment_stale` / `campaign_contents.stale` ile **"eski plana göre"** işaretlenir ve onayları bekliyor'a döner. Ne zaman yenileneceğine kullanıcı karar verir; eski parça yeniden üretilmeden ya da düzenlenmeden onaylanamaz.
+- `approve`: `approve.<n>` step'i satırı kilitler ve hazır olup olmadığını yeniden kontrol eder: plan, segment ve plandaki her kanal/varyant içeriği var, güncel ve onaylı olmalı; segmentte ulaşılabilir kişi olmalı. Eksik varsa komut yok sayılır (handler bunu önceden kontrol edip eksikleri gösterir). Hazırsa `status` scheduled olur ve Faz 3'e geçilir.
+- Elle düzenleme workflow'dan geçmez: handler veritabanını günceller, `version` artar, parça onayı bekliyor'a döner. Taslak dışındaki (planlanmış) ya da Claude'un yazdığı bir kampanyada düzenleme reddedilir. (Audit log 9. adımda.)
 
 **Faz 3 · Planlandı (içerik kilitli)**
-- `schedule.window.<n>` step'i `scheduled_at`'e kalan süreyi hesaplar. Ardından `Inbox: control` bu süre boyunca dinlenir (NextWithin).
-  - "saat değişti": süre yeniden hesaplanır.
-  - "Taslağa geri al": Faz 2'ye dönülür.
-  - `cancel`: run biter.
-  - Süre doldu: Faz 4'e geçilir.
-- Hemen gönderimde kalan süre 0'dır.
+- `schedule.window.<n>` step'i `scheduled_at`'e kalan süreyi milisaniye olarak hesaplar (step sonuçları JSON'dan geçer; `time.Duration` kodlanamaz). Ardından inbox bu süre boyunca dinlenir (`NextWithin`).
+  - `reschedule`: yeni zaman yazılır, süre yeniden hesaplanır.
+  - `revert`: `revert.<n>` step'i satırı `FOR UPDATE` ile kilitler; `sending_started_at` boşsa kampanya Taslak'a döner, `scheduled_at` silinir, bütün onaylar bekliyor'a döner ve Faz 2'ye dönülür. Gönderim başladıysa reddedilir (ekranda hata mesajı).
+  - Süre doldu: `ready to send` step'i aşamayı `ready_to_send` yapar ve run tamamlanır. **Gerçek gönderim (Faz 4) 7. adımda bu noktaya eklenecek;** bu adımdan önce tamamlanan run'lar gönderim yapmaz.
+- Hemen gönderimde kalan süre 0'dır. Zaman seçimi İstanbul saatiyle yapılır, UTC saklanır.
 
 **Faz 4 · Gönderim**
 - `recipients.resolve` step'i:
@@ -189,8 +191,9 @@ Her kampanya bir workflow run'ıdır. UI'daki durumu `campaigns.status` tutar.
 
 **Kurallar**
 - Workflow kodu her seferinde baştan yeniden oynatılır (replay). Bu yüzden tüm I/O step içinde yapılır, dallanma yalnızca step sonuçlarına ve inbox değerlerine göre olur, step adları benzersizdir.
-- Step'ler varsayılan olarak 3 kez denenir; Claude'un 429/503 yanıtlarında `RetryAfter` kullanılır. Bekleme süresini `llm.RetryAfter(err)` verir (SDK'nın kendi 2 tekrarı ve yedek model denendikten sonra).
-- Workflow kalıcı olarak başarısız olursa kampanya Taslak'ta kalır ve `last_error` doldurulur. UI'daki "tekrar dene" `workflow:retry` çalıştırır.
+- Step'ler varsayılan olarak 3 kez denenir; Claude'un 429/503 yanıtlarında `workflow.RetryAfter` kullanılır. Bekleme süresini `llm.RetryAfter(err)` verir (SDK'nın kendi 2 tekrarı ve yedek model denendikten sonra). Kurala uymayan çıktı (düzeltme döngüsü bittikten sonra) ve ret `workflow.Fatal` olur: aynı isteği tekrarlamak aynı maliyetle aynı sonucu verir. Claude step'lerinin zaman aşımı 3 dakika.
+- Workflow kalıcı olarak başarısız olursa `Failed` metodu kampanyayı Taslak'ta bırakır, aşamayı `failed` yapar ve `last_error`'ı doldurur. Ekrandaki "Tekrar dene" run'ı başarısız step'ten devam ettirir (`workflow.From(ctx).Retry`).
+- `workflow:recover` 5 dakikada bir, `workflow:prune --hours 168` günde bir zamanlanmıştır.
 
 ## 8. Log ve observability
 
