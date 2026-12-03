@@ -165,10 +165,21 @@ Stres testinde mesaj başına info logu yazılmaz. Mesaj başına olaylar `messa
 
 ## 9. Docker
 
-- Tek bir multi-stage Dockerfile: önce Node ile `npm run build`, sonra Go build, sonunda küçük bir runtime imajı.
-- Bu imaj compose'da `app`, `worker` (`queue:work`) ve `scheduler` (`schedule:work`) olarak üç kez çalışır.
-- Yanlarında `postgres`, `grafana`, `loki`, `tempo`, `prometheus` ve `alloy` servisleri var.
-- Portlar host'a `127.0.0.1` üzerinden açılır; port tablosu CLAUDE.md'de.
+- Tek bir multi-stage Dockerfile: `assets` (Node, `npm run build`), `build` (Go, `CGO_ENABLED=0`), `dev` (Go + air) ve `runtime` (alpine, root olmayan kullanıcı, `/up` health check).
+- Bu imaj compose'da `app`, `worker` (`queue:work --concurrency=$QUEUE_CONCURRENCY`) ve `scheduler` (`schedule:work`) olarak üç kez çalışır.
+- Migration'ları tek seferlik `migrate` servisi (`migrate --force`) çalıştırır; `app`, `worker` ve `scheduler` onun başarıyla bitmesini bekler.
+- Yanlarında `postgres`, `grafana`, `loki`, `tempo`, `prometheus` ve `alloy` servisleri var. Portlar host'a `127.0.0.1` üzerinden açılır; port tablosu CLAUDE.md'de.
+- **İki mod:**
+  - `make up`: yalnızca `compose.yaml`, build edilmiş imaj (prod benzeri).
+  - `make dev`: `compose.dev.yaml` override'ı. Go servisleri kaynak bind mount ile air altında çalışır (hot reload), `vite` servisi HMR sunar (5173). `node_modules` konteynerde ayrı volume'dadır; host'unkiyle karışmaz.
+  - `make test` da dev konteynerlerinde çalışır; böylece test DB'si compose Postgres'idir ve host'ta `.env` bağlantısı gerekmez.
+- **Gizli değerler:** Postgres şifreleri yalnızca `.env`'den gelir (`POSTGRES_PASSWORD`, `POSTGRES_READONLY_PASSWORD`); compose bunlar yoksa başlamaz. Konteynerdeki `DATABASE_URL` bu değerlerden kurulur. `.env` imaja girmez (`.dockerignore`).
+- **dbhub rolü:** Postgres volume'u ilk kez oluşturulurken `docker/postgres/initdb/` script'i salt okunur bir rol açar (`default_transaction_read_only`, `SELECT` + default privileges).
+- **Observability akışı:**
+  - Loglar: Alloy Docker soketinden yalnızca `smart-campaign-composer` compose projesinin konteynerlerini okur. JSON satırlarda `level` ve `service` label olur; `trace_id`, `span_id`, `campaign_id` structured metadata olarak tutulur (label kardinalitesi düşük kalır).
+  - Trace'ler: uygulama OTLP/HTTP ile Alloy'a (4318), Alloy Tempo'ya gönderir. Tempo span metriklerini Prometheus'a remote write eder.
+  - Grafana anonim Admin'dir (tek kullanıcı, yalnız `127.0.0.1`). Datasource'lar birbirine bağlıdır: Loki `trace_id` → Tempo, Tempo → Loki logları ve Prometheus metrikleri.
+  - Saklama: Loki ve Prometheus 7 gün.
 
 ## 10. Uygulama sırası
 
