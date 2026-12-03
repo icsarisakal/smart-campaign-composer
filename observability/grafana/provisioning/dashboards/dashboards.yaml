@@ -1,0 +1,10 @@
+apiVersion: 1
+
+providers:
+  - name: smart-campaign-composer
+    folder: Smart Campaign Composer
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

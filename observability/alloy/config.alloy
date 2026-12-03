@@ -1,0 +1,105 @@
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+// Logs: only containers of this compose project, never other projects on the host.
+discovery.docker "compose" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=smart-campaign-composer"]
+  }
+}
+
+discovery.relabel "compose" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "compose" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.compose.targets
+  relabel_rules = discovery.relabel.compose.rules
+  forward_to    = [loki.process.app.receiver]
+}
+
+// Application lines are JSON (LOG_FORMAT=json). trace_id and campaign_id stay out of
+// labels to keep stream cardinality low; they are queryable as structured metadata.
+loki.process "app" {
+  stage.match {
+    selector = "{service=~\"app|worker|scheduler|migrate\"}"
+
+    stage.json {
+      expressions = {
+        time        = "",
+        level       = "",
+        trace_id    = "",
+        span_id     = "",
+        campaign_id = "campaign_id || context.campaign_id",
+      }
+    }
+
+    stage.timestamp {
+      source = "time"
+      format = "RFC3339Nano"
+    }
+
+    stage.labels {
+      values = { level = "" }
+    }
+
+    stage.structured_metadata {
+      values = {
+        trace_id    = "",
+        span_id     = "",
+        campaign_id = "",
+      }
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// Traces: the app exports OTLP/HTTP here; Alloy batches and forwards to Tempo.
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}
