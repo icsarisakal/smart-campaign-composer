@@ -37,3 +37,30 @@ test-go:
 
 test-frontend:
 	$(DEV) run --rm --no-deps vite sh -c 'docker/node/ensure-deps.sh && npm run types:check && npm run check'
+
+# Load tests (design.md §10). k6 runs in a one-off container on the compose network, not as a
+# compose service, and writes its metrics to Prometheus for the "Yük testi" dashboard.
+K6_IMAGE   := grafana/k6:2.4.0
+LOAD_DIR   := storage/app/private/loadtest
+LOAD_IDS   := $(LOAD_DIR)/provider-ids.json
+RATE       ?= 300
+VUS        ?= 20
+CAMPAIGN_ID ?= 1
+# Only the webhook secret is passed to k6, read from the local env file.
+WEBHOOK_SECRET ?= $(shell sed -n 's/^WEBHOOK_SECRET=//p' .env 2>/dev/null)
+K6 = docker run --rm -i --network smart-campaign-composer_default \
+	-v "$(CURDIR)/loadtest/k6:/scripts:ro" -v "$(CURDIR)/$(LOAD_DIR):/data:ro" \
+	-e K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write \
+	-e 'K6_PROMETHEUS_RW_TREND_STATS=p(50),p(95),p(99),max' \
+	$(K6_IMAGE) run --no-usage-report -o experimental-prometheus-rw
+
+.PHONY: load-send k6-webhooks k6-reads
+
+load-send: ## Send a load-test campaign without Claude; options with LOAD_ARGS="--channels=sms --cities=Ankara --ab"
+	$(DEV) exec app go run . campaign:load-test --export=$(LOAD_IDS) $(LOAD_ARGS)
+
+k6-webhooks: ## Signed webhook events at RATE per second (default 300) for the last load-send campaign
+	$(K6) --tag testid=webhooks -e WEBHOOK_SECRET=$(WEBHOOK_SECRET) -e RATE=$(RATE) /scripts/webhooks.js
+
+k6-reads: ## Dashboard, campaign page (CAMPAIGN_ID) and segment previews with VUS users (default 20)
+	$(K6) --tag testid=reads -e CAMPAIGN_ID=$(CAMPAIGN_ID) -e VUS=$(VUS) /scripts/reads.js

@@ -7,7 +7,8 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**'],
+        // k6 scripts run in k6's own runtime, whose modules the type checker cannot see.
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'loadtest/k6/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
