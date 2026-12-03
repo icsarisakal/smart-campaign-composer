@@ -95,6 +95,13 @@ var (
 		Help: "Jobs in the failed jobs table.",
 	})
 
+	// ClientErrors counts JavaScript errors the browser reported, by where they were
+	// caught: an error boundary, window.onerror or an unhandled promise rejection.
+	ClientErrors = factory.NewCounterVec(prometheus.CounterOpts{
+		Name: "scc_client_errors_total",
+		Help: "JavaScript errors reported by the browser, by source.",
+	}, []string{"source"})
+
 	// Campaigns counts campaigns by status and stage.
 	Campaigns = factory.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "scc_campaigns",

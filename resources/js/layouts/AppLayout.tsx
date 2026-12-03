@@ -1,6 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+import { ErrorBoundary } from '../errors';
+
 const navigation = [
     { href: '/dashboard', label: 'Dashboard' },
     { href: '/campaigns', label: 'Kampanyalar' },
@@ -58,7 +60,8 @@ export default function AppLayout({ title, children }: { title: string; children
                         {error}
                     </div>
                 )}
-                {children}
+                {/* A new page starts with a fresh boundary. */}
+                <ErrorBoundary key={url}>{children}</ErrorBoundary>
             </main>
         </div>
     );
