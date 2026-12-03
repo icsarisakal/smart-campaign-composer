@@ -50,7 +50,7 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
      - Doğrulama (elle ve sohbet aynı): şablon parse ve render edilmeli; `{{.Preheader}}`, `{{.Headline}}`, paragraflar, `{{.CTALabel}}`, `{{.CTAURL}}`, `{{.UnsubscribeURL}}` görünmeli; script, `on*` olayları, `javascript:`, form/iframe/embed/base, meta refresh ve CSS'te `@import`/`expression`/`</style` yasak.
      - Varsayılan tema bir migration ile gelir (uygulama onsuz e-posta render edemez). Temalar listesinden kopya oluşturulup varsayılan yapılabilir.
    - **Marka ayarları** (`/settings/brand`, `settings.brand`): marka adı, site adresi (CTA alan adı), SMS ret metni (GSM-7 olmak zorunda; değilse her SMS 70 karaktere düşer), abonelikten çıkma adresi.
-6. **Onay (insan):** Plan, segment ve içerik ayrı ayrı onaylanır, reddedilir ya da düzeltilir. Tek bir parça geri bildirimle yeniden ürettirilebilir. Elle yapılan düzenleme workflow'dan geçmez: DB güncellenir, version artar, audit log yazılır.
+6. **Onay (insan):** Plan, segment ve içerik ayrı ayrı onaylanır, reddedilir ya da düzeltilir. Tek bir parça geri bildirimle yeniden ürettirilebilir. Elle yapılan düzenleme workflow'dan geçmez: DB güncellenir, version artar, audit log yazılır (Bölüm 8).
 7. **Zamanlama & Durum:** Durumlar `Taslak → Planlandı → Gönderildi`, artı `İptal`.
    - Onay verilince kampanya Planlandı olur.
    - Planlandı'da içerik kilitlidir. İçeriği değiştirmek için kampanya Taslağa geri alınır, bu da yeniden onay gerektirir.
@@ -111,7 +111,7 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 - `ai_generations` → campaigns: step (plan|segment|content|theme|summary), prompt_version, model, request, response, input_tokens, output_tokens, cost_usd, status
 - `campaign_insights` → campaigns: summary, highlights (jsonb), recommendations (jsonb), metrics (jsonb, özetin yazıldığı rakamlar), source (window|manual)
 - `audit_logs`: entity_type, entity_id, action, actor (user|system|ai), diff (jsonb). Append-only.
-- `activity_logs`: aylık partition.
+- `activity_logs` → campaigns: type, message, properties (jsonb), actor (user|system|ai), created_at. Aylık partition.
 
 **Framework tabloları:** workflow (`workflow_runs`, `workflow_steps`, `workflow_waits`, `workflow_resumes`, `workflow_attributes`) ve kuyruk tabloları.
 
@@ -128,7 +128,7 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 - **`campaign_stats`:** Mesaj durumlarından `total_messages`, `queued`, `sent` (sent + delivered), `failed`, `skipped`; `message_events`'ten tekil mesaj sayısıyla `delivered`, `opened`, `clicked`, `converted`, `unsubscribed`.
 - **Durum değerleri:** `messages.status` ve `campaigns.stage` check constraint'leri yeni değerler için ham SQL ile değiştirilir. Şema oluşturucunun `Change()`'i kolon tipini de değiştirir; PostgreSQL bunu bir view'ın okuduğu kolonda reddeder (`campaign_stats` → `messages.status`).
 - **`audit_logs`:** Uygulama rolü tablonun sahibi olduğu için yetki kaldırmak (REVOKE) koruma sağlamaz; UPDATE, DELETE ve TRUNCATE'i bir trigger reddeder.
-- **`activity_logs`:** `created_at` üzerinden aylık RANGE partition, birincil anahtar (`id`, `created_at`). Migration o ayın ve sonraki üç ayın partition'larını, ayrıca bir `DEFAULT` partition'ı açar; böylece yazma hiç başarısız olmaz. İleri ayları açan zamanlanmış görev 9. adımda.
+- **`activity_logs`:** `created_at` üzerinden aylık RANGE partition, birincil anahtar (`id`, `created_at`). Migration o ayın ve sonraki üç ayın partition'larını, ayrıca bir `DEFAULT` partition'ı açar; böylece yazma hiç başarısız olmaz. `activity.CreatePartitions` job'u her gün 02:00'de bu ay ve sonraki üç ay için eksik partition'ları açar (`create table if not exists`); o ayın satırları zaten default partition'daysa açamaz, uyarı loglar ve satırlar orada kalır.
 - View'lar değişirse yeni bir migration'da `create or replace view` ile yeniden tanımlanır.
 
 **Seed verisi** (`database/seeders/customers.go`, `make fresh` / `make seed`)
@@ -192,7 +192,7 @@ Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce`
 - `regenerate`: `regenerate.<parça>.<n>` step'i çalışır; handler önce aşamayı `generating` yapar, ekran 2 saniyede bir yoklar (polling; WebSocket yok). Kurala uymayan çıktı ya da ret step'i kalıcı olarak düşürür; run çökmez, `regenerate.<parça>.<n>.failed` step'i hatayı `last_error`'a yazar ve onay ekranı açık kalır.
   - **Plan yeniden üretilirse** (ya da elle düzenlenirse) segment ve içerik otomatik yeniden üretilmez; `segment_stale` / `campaign_contents.stale` ile **"eski plana göre"** işaretlenir ve onayları bekliyor'a döner. Ne zaman yenileneceğine kullanıcı karar verir; eski parça yeniden üretilmeden ya da düzenlenmeden onaylanamaz.
 - `approve`: `approve.<n>` step'i satırı kilitler ve hazır olup olmadığını yeniden kontrol eder: plan, segment ve plandaki her kanal/varyant içeriği var, güncel ve onaylı olmalı; segmentte ulaşılabilir kişi olmalı. Eksik varsa komut yok sayılır (handler bunu önceden kontrol edip eksikleri gösterir). Hazırsa `status` scheduled olur ve Faz 3'e geçilir.
-- Elle düzenleme workflow'dan geçmez: handler veritabanını günceller, `version` artar, parça onayı bekliyor'a döner. Taslak dışındaki (planlanmış) ya da Claude'un yazdığı bir kampanyada düzenleme reddedilir. (Audit log 9. adımda.)
+- Elle düzenleme workflow'dan geçmez: handler veritabanını günceller, `version` artar, parça onayı bekliyor'a döner. Taslak dışındaki (planlanmış) ya da Claude'un yazdığı bir kampanyada düzenleme reddedilir. Düzenleme eski ve yeni değerle audit log'a yazılır.
 
 **Faz 3 · Planlandı (içerik kilitli)**
 - `schedule.window.<n>` step'i `scheduled_at`'e kalan süreyi milisaniye olarak hesaplar (step sonuçları JSON'dan geçer; `time.Duration` kodlanamaz). Ardından inbox bu süre boyunca dinlenir (`NextWithin`).
@@ -235,14 +235,35 @@ Her kampanya bir workflow run'ıdır (`workflows.CampaignLifecycle`, `StartOnce`
 
 | Tür | Nerede | Nasıl |
 |---|---|---|
-| Audit log | PostgreSQL `audit_logs` | Değişiklikle aynı transaction'da yazılır (`ListenAtDispatch`). Append-only: UPDATE/DELETE yetkisi yok ve bir trigger engeller. Toplu yazmalarda event tetiklenmez, kayıt elle yazılır. |
-| Activity log | PostgreSQL `activity_logs` | Asenkron: tamponlanır, bir tick ile toplu yazılır (`RunOnShutdown`). Kampanya zaman çizelgesi buradan okunur. |
+| Audit log | PostgreSQL `audit_logs` | Değişiklikle aynı transaction'da, açık `audit.Record` çağrılarıyla yazılır. Append-only: UPDATE/DELETE/TRUNCATE'i bir trigger reddeder. Ekran: `/audit`. |
+| Activity log | PostgreSQL `activity_logs` | Asenkron: süreç başına tamponlanır, 2 saniyelik bir tick ile toplu yazılır (`RunOnShutdown`). Kampanya zaman çizelgesi buradan okunur. |
 | Uygulama logları | Loki | `LOG_FORMAT=json` ile stderr'e yazılır, Alloy toplar. Her satırda `trace_id` ve `campaign_id` bulunur. |
-| Trace | Tempo | OTLP. HTTP, DB, kuyruk, workflow step'leri ve dışa giden HTTP çağrıları için elle kod yazmaya gerek yok. |
-| Metrik | Prometheus | `prometheus/client_golang`'ı kendimiz ekleriz: gönderim hızı, kuyruk derinliği, Claude gecikmesi ve token kullanımı. |
-| Frontend hataları | Loki | ErrorBoundary hataları `/api/client-errors` endpoint'ine gönderir. |
+| Trace | Tempo | OTLP. HTTP, DB, kuyruk, workflow step'leri ve dışa giden HTTP çağrıları için elle kod yazmaya gerek yok. Tempo span metriklerini Prometheus'a yazar. |
+| Metrik | Prometheus | `prometheus/client_golang` (`metrics` paketi). Server `/api/metrics`'te, queue worker compose ağında `METRICS_ADDR` (`:9464`) üzerinde sunar; Prometheus ikisini de çeker. |
+| Frontend hataları | Loki | ErrorBoundary ve `window` hataları `/api/client-errors`'a gider, JSON log olarak Loki'ye düşer. |
+| Dashboard'lar | Grafana | `observability/grafana/dashboards/` altında dosyadan yüklenir: Gönderim, Claude, Uygulama. |
 
-Mesaj başına info logu yazılmaz (stres testinde de); mesaj başına olaylar `message_events` tablosunda zaten tutuluyor. Gönderimde yalnızca özetler loglanır: `campaign send dispatched` (mesaj ve chunk sayısı), her chunk için `send chunk finished` (gönderilen, başarısız, atlanan, süre) ve batch bitince `campaign send finished`; hepsinde `campaign_id` var.
+**Audit log** (`audit` paketi)
+- Model olayları yerine açık çağrılar: yazmaların bir kısmı sorgu oluşturucuyla toplu güncellemedir ve olay tetiklemez; ayrıca değişikliği kimin yaptığını (kullanıcı, sistem, Claude) yalnızca çağıran bilir. Her kayıt `entity_type`, `entity_id`, `action`, `actor` ve `diff` taşır; `diff` değişen alanları `{old, new}` olarak ve işlemin bağlamını (parça, geri bildirim) tutar.
+- Kaydedilenler: kampanya oluşturma; Claude'un planı, soruları, segmenti, içerikleri ve özeti (`ai`); kullanıcının cevapları, düzenlemeleri (eski ve yeni değerle), onayları, planlama, yeniden planlama, taslağa alma ve iptal (`user`); gönderimin başlaması, bitişi ve hata (`system`); ayarlar (`settings`, entity_id 0, eski ve yeni değer); tema oluşturma, düzenleme (sohbetle yapılan `ai`) ve varsayılan yapma; webhook'tan gelen izin geri çekme (`customer`) ve kara listeye alma (`suppression`). Adres audit'e yazılmaz; ilgili `message_id` yazılır.
+- `/audit` sayfası kayıtları 50'şer, varlık ve aktöre göre süzerek, değişikliğin eski ve yeni değeriyle listeler. Kampanya zaman çizelgesi kampanyanın audit kayıtlarına bağlanır.
+
+**Activity log** (`activity` paketi)
+- `activity.Log` satırı süreç içindeki tampona koyar; `activity.flush` tick'i 2 saniyede bir tamponu tek bir INSERT ile yazar, süreç kapanırken bir kez daha çalışır. Yazılamayan satırlar tamponun başına döner (en çok 10.000 satır tutulur). Süreç ölürse son 2 saniyenin satırları kaybolabilir; zaman çizelgesi bunu kaldırır, audit log kaldırmaz.
+- Tick'ler yalnızca server ve worker'da çalışır; tek seferlik komutlarda ve testlerde satır hemen yazılır.
+- Kampanya sayfasında "Geçmiş" en yeni 100 satırı kimin yaptığıyla gösterir.
+
+**Metrikler** (`scc_` öneki)
+- Gönderim: `scc_messages_total{channel, result}` (sent, failed, retry, skipped), `scc_provider_send_seconds{channel}`, `scc_send_chunk_seconds`, `scc_send_throttled_total{channel, outcome}` (waited, released).
+- Webhook: `scc_webhook_events_total{channel, event, outcome}` (recorded, duplicate, unknown, unauthorized, invalid).
+- Claude: `scc_llm_requests_total{step, model, status}`, `scc_llm_request_seconds{step, model}`, `scc_llm_tokens_total{model, kind}`, `scc_llm_cost_usd_total{model}`.
+- Veritabanından okunanlar (yalnızca server, 15 saniyelik tick): `scc_queue_jobs{queue, state}` (pending, delayed, reserved), `scc_failed_jobs`, `scc_campaigns{status, stage}`.
+- Tarayıcı: `scc_client_errors_total{source}` (boundary, window, promise).
+- `/api/metrics` API route'larında: web route'ları her istekte oturum açar, Prometheus'un 15 saniyelik çekmesi oturum tablosunu doldururdu. Port host'a yalnızca app üzerinden ve `127.0.0.1`'de açık; worker'ın portu açılmaz.
+
+**Frontend hataları:** Layout'taki ErrorBoundary sayfa render edilemezse boş sayfa yerine mesaj gösterir ve hatayı component stack'iyle bildirir; `window.onerror` ve yakalanmamış promise reddi de bildirilir. Uç IP başına dakikada 30 rapor kabul eder, alanları kısaltıp `client error` olarak loglar.
+
+Mesaj başına info logu yazılmaz (stres testinde de); mesaj başına olaylar `message_events` tablosunda zaten tutuluyor. Gönderimde yalnızca özetler loglanır: `campaign send dispatched` (mesaj ve chunk sayısı), her chunk için `send chunk finished` (gönderilen, başarısız, atlanan, tekrar denenecek, süre) ve batch bitince `campaign send finished`; hepsinde `campaign_id` var.
 
 ## 9. Docker
 
