@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -88,6 +89,10 @@ func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
+	delivery, err := deliveryOf(r, c)
+	if err != nil {
+		return nil, err
+	}
 
 	var open *campaigns.Round
 	if rounds := campaigns.RoundsOf(c); c.Stage == models.StageClarifying && len(rounds) > 0 {
@@ -109,7 +114,8 @@ func review(r *web.Request, c models.Campaign) (inertia.Props, error) {
 		"contents":  contents,
 		"missing":   missing,
 		"calls":     calls,
-		"polling":   c.Stage == models.StageGenerating,
+		"delivery":  delivery,
+		"polling":   c.Stage == models.StageGenerating || c.Stage == models.StageSending,
 	}, nil
 }
 
@@ -188,4 +194,51 @@ func callsOf(r *web.Request, c models.Campaign) ([]callView, error) {
 	}
 
 	return calls, nil
+}
+
+// channelDelivery counts one channel's messages by status, and the messages that
+// reached each engagement event. Sent includes the delivered ones.
+type channelDelivery struct {
+	Channel      models.Channel `json:"channel"`
+	Total        int64          `json:"total"`
+	Queued       int64          `json:"queued"`
+	Sent         int64          `json:"sent"`
+	Delivered    int64          `json:"delivered"`
+	Failed       int64          `json:"failed"`
+	Skipped      int64          `json:"skipped"`
+	Opened       int64          `json:"opened"`
+	Clicked      int64          `json:"clicked"`
+	Converted    int64          `json:"converted"`
+	Unsubscribed int64          `json:"unsubscribed"`
+}
+
+// deliveryOf counts the campaign's messages once sending has started.
+func deliveryOf(r *web.Request, c models.Campaign) ([]channelDelivery, error) {
+	if c.SendingStartedAt == nil {
+		return nil, nil
+	}
+
+	return db.Select[channelDelivery](r, `select m.channel,
+			count(*) as total,
+			count(*) filter (where m.status = 'queued') as queued,
+			count(*) filter (where m.status in ('sent', 'delivered')) as sent,
+			count(*) filter (where m.status = 'delivered') as delivered,
+			count(*) filter (where m.status = 'failed') as failed,
+			count(*) filter (where m.status = 'skipped') as skipped,
+			count(*) filter (where e.opened) as opened,
+			count(*) filter (where e.clicked) as clicked,
+			count(*) filter (where e.converted) as converted,
+			count(*) filter (where e.unsubscribed) as unsubscribed
+		from messages m
+		left join lateral (
+			select
+				bool_or(me.type = 'opened') as opened,
+				bool_or(me.type = 'clicked') as clicked,
+				bool_or(me.type = 'converted') as converted,
+				bool_or(me.type = 'unsubscribed') as unsubscribed
+			from message_events me where me.message_id = m.id
+		) e on true
+		where m.campaign_id = ?
+		group by m.channel
+		order by m.channel desc`, c.ID)
 }

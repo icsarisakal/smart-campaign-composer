@@ -2,6 +2,7 @@ import { router, useForm, usePoll } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { EmailCard, SmsCard } from '../../components/campaign/ContentCards';
+import DeliveryPanel from '../../components/campaign/DeliveryPanel';
 import PlanCard from '../../components/campaign/PlanCard';
 import SchedulePanel from '../../components/campaign/SchedulePanel';
 import SegmentCard from '../../components/campaign/SegmentCard';
@@ -10,6 +11,7 @@ import {
     stageLabels,
     type Call,
     type Campaign,
+    type ChannelDelivery,
     type Content,
     type Part,
     type Plan,
@@ -27,10 +29,22 @@ interface Props {
     contents: Content[];
     missing: string[] | null;
     calls: Call[];
+    delivery: ChannelDelivery[] | null;
     polling: boolean;
 }
 
-export default function Show({ campaign, plan, questions, segment, parts, contents, missing, calls, polling }: Props) {
+export default function Show({
+    campaign,
+    plan,
+    questions,
+    segment,
+    parts,
+    contents,
+    missing,
+    calls,
+    delivery,
+    polling,
+}: Props) {
     const { start, stop } = usePoll(2000, {}, { autoStart: false });
     const [nudged, setNudged] = useState(false);
     const nudgeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -57,7 +71,11 @@ export default function Show({ campaign, plan, questions, segment, parts, conten
         <AppLayout title={campaign.name}>
             <div className="-mt-3 flex flex-wrap items-center gap-3 text-sm">
                 <span className="rounded bg-stone-900 px-2 py-0.5 text-white">{stageLabels[campaign.stage]}</span>
-                {polling && <span className="animate-pulse text-stone-500">Claude yazıyor…</span>}
+                {polling && (
+                    <span className="animate-pulse text-stone-500">
+                        {campaign.stage === 'sending' ? 'Gönderiliyor…' : 'Claude yazıyor…'}
+                    </span>
+                )}
                 <details>
                     <summary className="cursor-pointer text-stone-500">Brief</summary>
                     <p className="mt-2 max-w-3xl whitespace-pre-line text-stone-700">{campaign.brief}</p>
@@ -78,6 +96,8 @@ export default function Show({ campaign, plan, questions, segment, parts, conten
                     )}
                 </div>
             )}
+
+            {delivery && <DeliveryPanel campaign={campaign} delivery={delivery} />}
 
             {questions && <Clarify campaignId={campaign.id} questions={questions.questions} />}
 

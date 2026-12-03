@@ -58,6 +58,23 @@ func TestTheReviewScreenShowsEveryPart(t *testing.T) {
 		AssertProp("polling", false)
 }
 
+func TestTheReviewScreenCountsASendingCampaignsMessages(t *testing.T) {
+	client := tests.New(t)
+	smsCustomer(client, "Ankara", false)
+	smsCustomer(client, "Ankara", false)
+	c, messages := queuedCampaign(t, client, []models.Channel{models.SMS})
+	client.Attempt(chunkOf(c, messages[:1])).AssertSucceeded()
+
+	client.Get(fmt.Sprintf("/campaigns/%d", c.ID)).
+		AssertOK().
+		AssertProp("campaign.stage", "sending").
+		AssertProp("delivery.0.channel", "sms").
+		AssertProp("delivery.0.total", 2).
+		AssertProp("delivery.0.queued", 1).
+		AssertProp("delivery.0.sent", 1).
+		AssertProp("polling", true)
+}
+
 func TestPartsAreApprovedOneByOne(t *testing.T) {
 	client := tests.New(t)
 	c, _ := reviewedCampaign(t, client)

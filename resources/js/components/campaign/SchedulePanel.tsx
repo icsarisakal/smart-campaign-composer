@@ -43,9 +43,15 @@ export default function SchedulePanel({
 
     return (
         <section className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6">
-            <h2 className="font-medium">{scheduled ? 'Planlandı' : 'Onay ve planlama'}</h2>
+            <h2 className="font-medium">
+                {campaign.sending_started ? 'Gönderiliyor' : scheduled ? 'Planlandı' : 'Onay ve planlama'}
+            </h2>
 
-            {scheduled && campaign.scheduled_at && (
+            {campaign.sending_started && (
+                <p className="text-sm">Gönderim başladı; kampanya artık yalnızca iptal edilebilir.</p>
+            )}
+
+            {scheduled && !campaign.sending_started && campaign.scheduled_at && (
                 <p className="text-sm">
                     Gönderim zamanı:{' '}
                     <strong>
@@ -63,7 +69,7 @@ export default function SchedulePanel({
                 </ul>
             )}
 
-            {(scheduled || campaign.stage === 'review') && (
+            {((scheduled && !campaign.sending_started) || campaign.stage === 'review') && (
                 <form onSubmit={submit} className="flex flex-wrap items-end gap-3 text-sm">
                     <label className="flex items-center gap-1">
                         <input

@@ -111,3 +111,17 @@ export const stageLabels: Record<Stage, string> = {
     failed: 'Hata',
     cancelled: 'İptal',
 };
+
+export interface ChannelDelivery {
+    channel: Channel;
+    total: number;
+    queued: number;
+    sent: number;
+    delivered: number;
+    failed: number;
+    skipped: number;
+    opened: number;
+    clicked: number;
+    converted: number;
+    unsubscribed: number;
+}
