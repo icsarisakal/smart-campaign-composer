@@ -16,9 +16,9 @@ export default function Error({ error }: Props) {
             <main className="flex max-w-md flex-col items-center gap-4 text-center">
                 <p className="text-5xl font-semibold tracking-tight text-primary tabular-nums">{error.status}</p>
                 <p className="text-ink-muted">{error.message}</p>
-                <Link href="/dashboard" className={buttonClass('secondary')}>
+                <Link href="/" className={buttonClass('secondary')}>
                     <ArrowLeft aria-hidden className="size-4" />
-                    Dashboard&apos;a dön
+                    Ana sayfaya dön
                 </Link>
             </main>
         </div>

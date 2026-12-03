@@ -3,6 +3,7 @@ import { Ban, CalendarCheck, CircleCheck, TriangleAlert, Undo2 } from 'lucide-re
 import { useState } from 'react';
 
 import { formatDateTime } from '../charts/format';
+import { useAppAbility } from '../../abilities';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { FieldError, FormAlert, inputClass } from '../ui/Field';
@@ -23,6 +24,7 @@ export default function SchedulePanel({
     const form = useForm({ when: 'now', scheduled_at: '' });
     const [confirmCancel, setConfirmCancel] = useState(false);
     const [busy, setBusy] = useState<'revert' | 'cancel' | null>(null);
+    const canSend = useAppAbility().can('send', 'Campaign');
     const scheduled = campaign.status === 'scheduled';
     const finished = campaign.status === 'cancelled' || campaign.status === 'sent';
     const deciding = (scheduled && !campaign.sending_started) || campaign.stage === 'review';
@@ -64,6 +66,13 @@ export default function SchedulePanel({
 
     if (finished) {
         return null;
+    }
+    if (!canSend) {
+        return (
+            <section className="rounded-lg border border-line bg-surface p-5 text-sm text-ink-muted shadow-xs sm:p-6">
+                Planlama ve gönderim kararlarını gönderim yetkisi olan kullanıcılar verir.
+            </section>
+        );
     }
 
     const title = campaign.sending_started ? 'Gönderiliyor' : scheduled ? 'Planlandı' : 'Onay ve planlama';

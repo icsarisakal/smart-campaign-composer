@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Check, Pencil, RefreshCw, Sparkles, ThumbsDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
+import { useAppAbility } from '../../abilities';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -46,6 +47,9 @@ export default function PartCard({
     const [confirmReject, setConfirmReject] = useState(false);
     const [pending, setPending] = useState<Pending>(null);
     const busy = pending !== null;
+    const ability = useAppAbility();
+    const canEdit = ability.can('edit', 'Campaign');
+    const canApprove = ability.can('approve', 'Campaign');
 
     function decide(decision: Exclude<Approval, 'pending'>) {
         router.post(
@@ -94,23 +98,25 @@ export default function PartCard({
             actions={
                 editable && (
                     <>
-                        {onEdit && (
+                        {onEdit && canEdit && (
                             <Button variant="ghost" size="sm" icon={Pencil} onClick={onEdit} disabled={busy}>
                                 {editing ? 'Düzenlemeyi kapat' : 'Düzenle'}
                             </Button>
                         )}
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            icon={RefreshCw}
-                            onClick={() => setAsking(!asking)}
-                            aria-expanded={asking}
-                            aria-controls={feedbackId}
-                            disabled={busy}
-                        >
-                            Yeniden üret
-                        </Button>
-                        {approval !== 'rejected' && (
+                        {canEdit && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={RefreshCw}
+                                onClick={() => setAsking(!asking)}
+                                aria-expanded={asking}
+                                aria-controls={feedbackId}
+                                disabled={busy}
+                            >
+                                Yeniden üret
+                            </Button>
+                        )}
+                        {canApprove && approval !== 'rejected' && (
                             <Button
                                 variant="secondary"
                                 size="sm"
@@ -121,7 +127,7 @@ export default function PartCard({
                                 Reddet
                             </Button>
                         )}
-                        {approval !== 'approved' && !stale && (
+                        {canApprove && approval !== 'approved' && !stale && (
                             <Button
                                 variant="success"
                                 size="sm"

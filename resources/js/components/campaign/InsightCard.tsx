@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Lightbulb, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
+import { useAppAbility } from '../../abilities';
 import { formatDateTime } from '../charts/format';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
@@ -32,6 +33,7 @@ export default function InsightCard({
     const [latest, ...earlier] = insights;
     const [asking, setAsking] = useState(false);
     const summarizing = campaign.stage === 'summarizing';
+    const canEdit = useAppAbility().can('edit', 'Campaign');
 
     function summarize() {
         router.post(
@@ -51,15 +53,17 @@ export default function InsightCard({
                 </span>
             }
             actions={
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={Sparkles}
-                    onClick={summarize}
-                    loading={asking || summarizing}
-                >
-                    {summarizing ? 'Claude özetliyor…' : latest ? 'Yeniden özetle' : 'Şimdi özetle'}
-                </Button>
+                canEdit && (
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={Sparkles}
+                        onClick={summarize}
+                        loading={asking || summarizing}
+                    >
+                        {summarizing ? 'Claude özetliyor…' : latest ? 'Yeniden özetle' : 'Şimdi özetle'}
+                    </Button>
+                )
             }
         >
             {!latest && !summarizing && (

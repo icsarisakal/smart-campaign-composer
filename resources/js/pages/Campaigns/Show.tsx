@@ -2,6 +2,7 @@ import { router, useForm, usePoll } from '@inertiajs/react';
 import { CircleAlert, Cpu, FileText, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { useAppAbility } from '../../abilities';
 import ApprovalSteps, { type Step } from '../../components/campaign/ApprovalSteps';
 import { EmailCard, SmsCard } from '../../components/campaign/ContentCards';
 import DeliveryPanel from '../../components/campaign/DeliveryPanel';
@@ -95,6 +96,7 @@ export default function Show({
         );
     }
 
+    const ability = useAppAbility();
     const generating = campaign.stage === 'generating';
     const editable = campaign.status === 'draft' && !generating && campaign.stage !== 'clarifying';
     const contentByPart = new Map(contents.map((c) => [c.part, c]));
@@ -130,7 +132,7 @@ export default function Show({
                         <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                         <span className="whitespace-pre-line">{campaign.last_error}</span>
                     </p>
-                    {campaign.can_retry && (
+                    {campaign.can_retry && ability.can('send', 'Campaign') && (
                         <Button variant="danger" size="sm" icon={RotateCcw} loading={retrying} onClick={retry}>
                             Tekrar dene
                         </Button>
@@ -151,7 +153,9 @@ export default function Show({
                 delivery && <DeliveryPanel campaign={campaign} delivery={delivery} />
             )}
 
-            {questions && <Clarify campaignId={campaign.id} questions={questions.questions} />}
+            {questions && ability.can('create', 'Campaign') && (
+                <Clarify campaignId={campaign.id} questions={questions.questions} />
+            )}
 
             {!delivery && !results && steps.length > 0 && <ApprovalSteps steps={steps} />}
 
@@ -173,7 +177,12 @@ export default function Show({
                         return generating ? (
                             <SkeletonCard key={part} label={partLabels[part]} />
                         ) : (
-                            <MissingContent key={part} campaignId={campaign.id} part={part} editable={editable} />
+                            <MissingContent
+                                key={part}
+                                campaignId={campaign.id}
+                                part={part}
+                                editable={editable && ability.can('edit', 'Campaign')}
+                            />
                         );
                     }
                     return part === 'sms' ? (

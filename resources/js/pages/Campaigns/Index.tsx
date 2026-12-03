@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { CalendarClock, ChevronRight, Megaphone, Plus } from 'lucide-react';
 
+import { Can } from '../../abilities';
 import { channelLabels, type Channel } from '../../components/SegmentPreview';
 import { StageBadge } from '../../components/campaign/StatusBadges';
 import type { Stage } from '../../components/campaign/types';
@@ -21,10 +22,12 @@ interface Summary {
 
 export default function Index({ campaigns }: { campaigns: Summary[] }) {
     const newCampaign = (
-        <Link href="/campaigns/create" className={buttonClass('primary')}>
-            <Plus aria-hidden className="size-4" />
-            Yeni kampanya
-        </Link>
+        <Can I="create" a="Campaign">
+            <Link href="/campaigns/create" className={buttonClass('primary')}>
+                <Plus aria-hidden className="size-4" />
+                Yeni kampanya
+            </Link>
+        </Can>
     );
 
     return (

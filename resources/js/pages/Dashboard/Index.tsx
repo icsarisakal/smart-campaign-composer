@@ -12,6 +12,7 @@ import {
     UserMinus,
 } from 'lucide-react';
 
+import { Can } from '../../abilities';
 import { channelLabels, type Channel } from '../../components/SegmentPreview';
 import type { Funnel } from '../../components/campaign/types';
 import GroupedBarChart from '../../components/charts/GroupedBarChart';
@@ -97,10 +98,12 @@ export default function Index({ dashboard, periods }: { dashboard: Dashboard; pe
                     icon={Inbox}
                     title="Bu dönemde gönderilmiş kampanya yok"
                     action={
-                        <Link href="/campaigns/create" className={buttonClass('primary')}>
-                            <Plus aria-hidden className="size-4" />
-                            Yeni kampanya
-                        </Link>
+                        <Can I="create" a="Campaign">
+                            <Link href="/campaigns/create" className={buttonClass('primary')}>
+                                <Plus aria-hidden className="size-4" />
+                                Yeni kampanya
+                            </Link>
+                        </Can>
                     }
                 >
                     Daha uzun bir dönem seçin ya da doğal dille bir brief yazarak ilk kampanyayı başlatın.
