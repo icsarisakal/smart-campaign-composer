@@ -12,4 +12,5 @@ var All = []db.Migration{
 	{Name: "2026_12_03_165932_create_messaging_tables", Run: createMessagingTables},
 	{Name: "2026_12_03_165934_create_ai_and_log_tables", Run: createAiAndLogTables},
 	{Name: "2026_12_03_165936_create_reporting_views", Run: createReportingViews},
+	{Name: "2026_12_03_172154_create_settings_table", Run: createSettingsTable},
 }

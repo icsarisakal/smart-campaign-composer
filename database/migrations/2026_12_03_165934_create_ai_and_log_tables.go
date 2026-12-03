@@ -21,6 +21,8 @@ func createAiAndLogTables(ctx context.Context) error {
 		table.JSONB("response").Nullable()
 		table.Integer("input_tokens").Default(0)
 		table.Integer("output_tokens").Default(0)
+		table.Integer("cache_read_tokens").Default(0)
+		table.Integer("cache_write_tokens").Default(0)
 		table.Decimal("cost_usd", 10, 6).Default(0)
 		table.Integer("latency_ms").Nullable()
 		table.Enum("status", "succeeded", "invalid", "failed")
