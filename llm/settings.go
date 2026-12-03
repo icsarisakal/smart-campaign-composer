@@ -2,13 +2,8 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 
-	"go.laravel.com/db"
-	"go.laravel.com/model"
-
-	"app/models"
+	"app/settings"
 )
 
 const settingsKey = "llm"
@@ -48,34 +43,13 @@ func ParseModel(id string) (Model, bool) {
 }
 
 func LoadSettings(ctx context.Context, defaults Settings) (Settings, error) {
-	setting, err := model.Find[models.Setting](ctx, settingsKey)
-	var notFound *db.NotFoundError
-	if errors.As(err, &notFound) {
-		return defaults, nil
-	}
-	if err != nil {
-		return Settings{}, err
-	}
-
-	settings := defaults
-	if err := json.Unmarshal(setting.Value.V, &settings); err != nil {
-		return Settings{}, err
-	}
-
-	return settings, nil
+	return settings.Load(ctx, settingsKey, defaults)
 }
 
-func SaveSettings(ctx context.Context, settings Settings) error {
-	if settings.Fallback == settings.Model {
-		settings.Fallback = ""
+func SaveSettings(ctx context.Context, s Settings) error {
+	if s.Fallback == s.Model {
+		s.Fallback = ""
 	}
 
-	value, err := json.Marshal(settings)
-	if err != nil {
-		return err
-	}
-
-	_, err = model.Upsert(ctx, []models.Setting{{ID: settingsKey, Value: db.NewJSON(json.RawMessage(value))}}, []string{"key"}, "value")
-
-	return err
+	return settings.Save(ctx, settingsKey, s)
 }
