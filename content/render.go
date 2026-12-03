@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -81,7 +82,24 @@ func StoreEmail(ctx context.Context, campaignID int64, variant models.Variant, e
 		Preheader:  new(e.Blocks.Preheader),
 		BodyText:   new(e.Text),
 		BodyHTML:   new(e.HTML),
+		Blocks:     new(db.NewJSON(blocksJSON(e.Blocks))),
 	})
+}
+
+func blocksJSON(b EmailBlocks) json.RawMessage {
+	encoded, _ := json.Marshal(b)
+
+	return encoded
+}
+
+// BlocksOf decodes the e-mail blocks a stored content keeps.
+func BlocksOf(c models.CampaignContent) (EmailBlocks, error) {
+	var blocks EmailBlocks
+	if c.Blocks == nil {
+		return blocks, errors.New("content has no e-mail blocks")
+	}
+
+	return blocks, json.Unmarshal(c.Blocks.V, &blocks)
 }
 
 // store creates the content, or replaces an existing one with a new version that
@@ -108,6 +126,8 @@ func store(ctx context.Context, c models.CampaignContent) (models.CampaignConten
 		"body_html":    c.BodyHTML,
 		"sms_encoding": c.SMSEncoding,
 		"sms_parts":    c.SMSParts,
+		"blocks":       c.Blocks,
+		"stale":        false,
 		"approval":     models.Pending,
 		"version":      existing.Version + 1,
 	})

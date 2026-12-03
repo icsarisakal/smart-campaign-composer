@@ -71,6 +71,9 @@ type Input struct {
 	Answers    []Answer
 	Today      time.Time
 	CampaignID *int64
+	// Previous and Feedback turn the call into a regeneration of an earlier plan.
+	Previous *Plan
+	Feedback string
 }
 
 const maxQuestions = 3
@@ -98,6 +101,11 @@ func request(input Input) string {
 		for _, a := range input.Answers {
 			fmt.Fprintf(&b, "- %s (%s): %s\n", a.Question, a.QuestionID, a.Answer)
 		}
+	}
+	if input.Previous != nil {
+		b.WriteString(llm.Revision(input.Previous, input.Feedback))
+	} else if input.Feedback != "" {
+		b.WriteString(llm.Revision(nil, input.Feedback))
 	}
 
 	return b.String()

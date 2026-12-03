@@ -41,6 +41,8 @@ type Input struct {
 	Plan       planning.Plan
 	Brand      brand.Settings
 	CampaignID *int64
+	// Feedback asks a regeneration to change the previous version.
+	Feedback string
 }
 
 type SMSInput struct {
@@ -48,6 +50,8 @@ type SMSInput struct {
 	// Audience sizes the worst case: the longest first name, and whether any name is
 	// outside GSM-7.
 	Audience sms.Audience
+	// Previous is the body being regenerated, if any.
+	Previous string
 }
 
 // SMS is a generated message. Body is what the marketer sees and edits; Message is
@@ -69,7 +73,8 @@ func GenerateSMS(ctx context.Context, service *llm.Service, in SMSInput) (SMS, e
 		Prompt: SMSPrompt,
 		Schema: SMSSchema,
 		Messages: []llm.Message{llm.UserMessage(request(in.Input,
-			fmt.Sprintf("Opt-out text appended after your message (%s): %q", sms.Measure(" "+optOut).Describe(), optOut)))},
+			fmt.Sprintf("Opt-out text appended after your message (%s): %q", sms.Measure(" "+optOut).Describe(), optOut)) +
+			revision(in.Previous != "", map[string]string{"body_text": in.Previous}, in.Feedback))},
 		Effort:     llm.Medium,
 		MaxTokens:  8_000,
 		CampaignID: in.CampaignID,
@@ -139,6 +144,8 @@ type EmailInput struct {
 	Variant models.Variant
 	// AvoidSubject, when set, is the other variant's subject; this one must differ.
 	AvoidSubject string
+	// Previous is the variant being regenerated, if any.
+	Previous *EmailBlocks
 }
 
 var angles = map[models.Variant]string{
@@ -161,7 +168,8 @@ func GenerateEmail(ctx context.Context, service *llm.Service, in EmailInput) (Em
 		Prompt: EmailPrompt,
 		Schema: EmailSchema,
 		Messages: []llm.Message{llm.UserMessage(request(in.Input,
-			fmt.Sprintf("Brand site for the call-to-action URL: %s\n%s", in.Brand.SiteURL, angle)))},
+			fmt.Sprintf("Brand site for the call-to-action URL: %s\n%s", in.Brand.SiteURL, angle)) +
+			revision(in.Previous != nil, in.Previous, in.Feedback))},
 		Effort:     llm.Medium,
 		MaxTokens:  8_000,
 		CampaignID: in.CampaignID,
@@ -214,6 +222,14 @@ func request(in Input, channelNote string) string {
 	plan, _ := json.MarshalIndent(in.Plan, "", "  ")
 
 	return fmt.Sprintf("Brand: %s\n%s\n\nApproved campaign plan:\n%s", in.Brand.Name, channelNote, plan)
+}
+
+func revision(hasPrevious bool, previous any, feedback string) string {
+	if !hasPrevious {
+		return llm.Revision(nil, feedback)
+	}
+
+	return llm.Revision(previous, feedback)
 }
 
 func mustSchema(raw []byte) map[string]any {

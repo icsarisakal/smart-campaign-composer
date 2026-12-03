@@ -101,6 +101,7 @@ func Generate[T any](ctx context.Context, service *Service, task Task[T]) (T, er
 func call[T any](ctx context.Context, client Client, task Task[T], model Model, messages []Message, attempt int) (Response, error) {
 	started := time.Now()
 	response, err := client.Complete(ctx, Request{
+		Prompt:    task.Prompt.ID(),
 		Model:     model,
 		System:    task.Prompt.System,
 		Messages:  messages,
@@ -206,4 +207,21 @@ func requestRecord[T any](task Task[T], messages []Message) map[string]any {
 		"effort":     task.Effort,
 		"max_tokens": task.MaxTokens,
 	}
+}
+
+// Revision is the text a regeneration adds to its request: the previous output and
+// what the marketer wants changed. It is empty when there is neither.
+func Revision(previous any, feedback string) string {
+	var b strings.Builder
+	if previous != nil {
+		encoded, err := json.MarshalIndent(previous, "", "  ")
+		if err == nil {
+			b.WriteString("\n\nYour previous version:\n" + string(encoded))
+		}
+	}
+	if strings.TrimSpace(feedback) != "" {
+		b.WriteString("\n\nThe marketer's feedback, which this version must address:\n" + strings.TrimSpace(feedback))
+	}
+
+	return b.String()
 }

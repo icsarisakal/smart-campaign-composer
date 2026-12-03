@@ -24,6 +24,9 @@ type GenerateInput struct {
 	AudienceDescription string
 	Channels            []models.Channel
 	CampaignID          *int64
+	// Previous and Feedback turn the call into a regeneration of an earlier definition.
+	Previous *Definition
+	Feedback string
 }
 
 // Generate asks Claude for a definition of the described audience. The catalog goes
@@ -69,7 +72,12 @@ func request(input GenerateInput) string {
 		channels = append(channels, string(ch))
 	}
 
-	return fmt.Sprintf("Channels: %s\n\nAudience:\n%s", strings.Join(channels, ", "), input.AudienceDescription)
+	text := fmt.Sprintf("Channels: %s\n\nAudience:\n%s", strings.Join(channels, ", "), input.AudienceDescription)
+	if input.Previous != nil {
+		return text + llm.Revision(input.Previous, input.Feedback)
+	}
+
+	return text + llm.Revision(nil, input.Feedback)
 }
 
 func sameChannels(a, b []models.Channel) bool {

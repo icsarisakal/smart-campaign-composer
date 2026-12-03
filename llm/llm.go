@@ -64,6 +64,8 @@ func UserMessage(text string) Message {
 }
 
 type Request struct {
+	// Prompt is the prompt's ID, such as "plan@v1", for logs and fakes.
+	Prompt    string
 	Model     Model
 	System    string
 	Messages  []Message
