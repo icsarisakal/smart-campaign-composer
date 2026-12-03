@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"time"
 
 	"go.laravel.com/db"
@@ -13,6 +14,20 @@ const (
 	Scheduled CampaignStatus = "scheduled"
 	Sent      CampaignStatus = "sent"
 	Cancelled CampaignStatus = "cancelled"
+)
+
+// Stage is where the campaign's workflow is, for the review screen. Status stays the
+// business state of design.md: draft, scheduled, sent or cancelled.
+type Stage string
+
+const (
+	StageGenerating  Stage = "generating"
+	StageClarifying  Stage = "clarifying"
+	StageReview      Stage = "review"
+	StageScheduled   Stage = "scheduled"
+	StageReadyToSend Stage = "ready_to_send"
+	StageFailed      Stage = "failed"
+	StageCancelled   Stage = "cancelled"
 )
 
 type Campaign struct {
@@ -30,6 +45,12 @@ type Campaign struct {
 	SendingStartedAt *time.Time               `json:"sending_started_at"`
 	SentAt           *time.Time               `json:"sent_at"`
 	LastError        *string                  `json:"last_error"`
+	Stage            Stage                    `json:"stage" db:",default"`
+	PlanApproval     Approval                 `json:"plan_approval" db:",default"`
+	PlanVersion      int64                    `json:"plan_version" db:",default"`
+	SegmentApproval  Approval                 `json:"segment_approval" db:",default"`
+	SegmentStale     bool                     `json:"segment_stale" db:",default"`
+	Clarifications   db.JSON[json.RawMessage] `json:"clarifications" db:",default"`
 	CreatedAt        time.Time                `json:"created_at"`
 	UpdatedAt        time.Time                `json:"updated_at"`
 

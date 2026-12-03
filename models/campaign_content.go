@@ -1,6 +1,11 @@
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+
+	"go.laravel.com/db"
+)
 
 type Variant string
 
@@ -25,20 +30,22 @@ const (
 )
 
 type CampaignContent struct {
-	ID          int64        `json:"id"`
-	CampaignID  int64        `json:"campaign_id"`
-	Channel     Channel      `json:"channel"`
-	Variant     Variant      `json:"variant" db:",default"`
-	Subject     *string      `json:"subject"`
-	Preheader   *string      `json:"preheader"`
-	BodyText    *string      `json:"body_text"`
-	BodyHTML    *string      `json:"body_html" db:"body_html"`
-	SMSEncoding *SMSEncoding `json:"sms_encoding" db:"sms_encoding"`
-	SMSParts    *int64       `json:"sms_parts" db:"sms_parts"`
-	Approval    Approval     `json:"approval" db:",default"`
-	Version     int64        `json:"version" db:",default"`
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	ID          int64                     `json:"id"`
+	CampaignID  int64                     `json:"campaign_id"`
+	Channel     Channel                   `json:"channel"`
+	Variant     Variant                   `json:"variant" db:",default"`
+	Subject     *string                   `json:"subject"`
+	Preheader   *string                   `json:"preheader"`
+	BodyText    *string                   `json:"body_text"`
+	BodyHTML    *string                   `json:"body_html" db:"body_html"`
+	SMSEncoding *SMSEncoding              `json:"sms_encoding" db:"sms_encoding"`
+	SMSParts    *int64                    `json:"sms_parts" db:"sms_parts"`
+	Approval    Approval                  `json:"approval" db:",default"`
+	Version     int64                     `json:"version" db:",default"`
+	Blocks      *db.JSON[json.RawMessage] `json:"blocks"`
+	Stale       bool                      `json:"stale" db:",default"`
+	CreatedAt   time.Time                 `json:"created_at"`
+	UpdatedAt   time.Time                 `json:"updated_at"`
 
 	Campaign *Campaign `json:"campaign,omitzero" model:"belongs_to"`
 }

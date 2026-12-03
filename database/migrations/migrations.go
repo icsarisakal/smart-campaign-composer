@@ -14,4 +14,5 @@ var All = []db.Migration{
 	{Name: "2026_12_03_165936_create_reporting_views", Run: createReportingViews},
 	{Name: "2026_12_03_172154_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_03_175523_add_default_brand_theme", Run: addDefaultBrandTheme},
+	{Name: "2026_12_03_181041_add_review_state_to_campaigns", Run: addReviewStateToCampaigns},
 }
