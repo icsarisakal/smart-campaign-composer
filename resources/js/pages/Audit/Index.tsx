@@ -1,6 +1,15 @@
 import { Link, router } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight, Filter, ScrollText, X } from 'lucide-react';
 
 import { ActorBadge, actorLabels, type Actor } from '../../components/campaign/Timeline';
+import { formatDateTime } from '../../components/charts/format';
+import Badge from '../../components/ui/Badge';
+import { buttonClass } from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import Disclosure from '../../components/ui/Disclosure';
+import EmptyState from '../../components/ui/EmptyState';
+import { inputClass } from '../../components/ui/Field';
+import Table, { td, th } from '../../components/ui/Table';
 import AppLayout from '../../layouts/AppLayout';
 
 interface Entry {
@@ -75,13 +84,20 @@ export default function Index({
         return `/audit?${params.toString()}`;
     };
 
+    const filtered = filters.entity !== '' || filters.actor !== '' || filters.entity_id > 0;
+
     return (
-        <AppLayout title="Denetim kayıtları">
-            <div className="-mt-3 flex flex-wrap items-center gap-3 text-sm">
+        <AppLayout
+            title="Denetim kayıtları"
+            description="Kim neyi ne zaman değiştirdi, en yeniden eskiye. Kayıtlar silinemez ve değiştirilemez."
+        >
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+                <Filter aria-hidden className="size-4 text-ink-subtle" />
                 <select
+                    aria-label="Kayıt türü"
                     value={filters.entity}
                     onChange={(e) => filter({ entity: e.target.value })}
-                    className="rounded-md border border-stone-300 bg-white px-2 py-1"
+                    className={`${inputClass} w-auto`}
                 >
                     <option value="">Bütün kayıtlar</option>
                     {entity_types.map((t) => (
@@ -91,9 +107,10 @@ export default function Index({
                     ))}
                 </select>
                 <select
+                    aria-label="Kim"
                     value={filters.actor}
                     onChange={(e) => filter({ actor: e.target.value })}
-                    className="rounded-md border border-stone-300 bg-white px-2 py-1"
+                    className={`${inputClass} w-auto`}
                 >
                     <option value="">Herkes</option>
                     {(Object.keys(actorLabels) as Actor[]).map((a) => (
@@ -103,82 +120,91 @@ export default function Index({
                     ))}
                 </select>
                 {filters.entity_id > 0 && (
-                    <span className="text-stone-600">
+                    <Badge tone="primary">
                         {entityLabels[filters.entity] ?? filters.entity} #{filters.entity_id}
-                    </span>
+                    </Badge>
+                )}
+                {filtered && (
+                    <Link href="/audit" className={buttonClass('ghost', 'sm')}>
+                        <X aria-hidden className="size-3.5" />
+                        Filtreyi temizle
+                    </Link>
                 )}
             </div>
 
             {entries.length === 0 ? (
-                <p className="text-sm text-stone-600">Kayıt yok.</p>
+                <EmptyState icon={ScrollText} title="Kayıt yok">
+                    {filtered ? 'Bu filtreye uyan kayıt bulunamadı.' : 'Henüz denetim kaydı oluşmadı.'}
+                </EmptyState>
             ) : (
-                <table className="w-full text-left text-sm">
-                    <thead className="text-stone-500">
-                        <tr>
-                            <th className="py-1 font-normal">Zaman</th>
-                            <th className="py-1 font-normal">Kayıt</th>
-                            <th className="py-1 font-normal">İşlem</th>
-                            <th className="py-1 font-normal">Kim</th>
-                            <th className="py-1 font-normal">Değişiklik</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100 align-top">
+                <Card>
+                    <Table
+                        head={
+                            <>
+                                <th className={th}>Zaman</th>
+                                <th className={th}>Kayıt</th>
+                                <th className={th}>İşlem</th>
+                                <th className={th}>Kim</th>
+                                <th className={th}>Değişiklik</th>
+                            </>
+                        }
+                    >
                         {entries.map((e) => {
                             const link = entityLink(e);
                             const label = `${entityLabels[e.entity_type] ?? e.entity_type} #${e.entity_id}`;
                             return (
-                                <tr key={e.id}>
-                                    <td className="py-1.5 text-xs text-stone-500 tabular-nums">
-                                        {new Date(e.created_at).toLocaleString('tr-TR', {
-                                            timeZone: 'Europe/Istanbul',
-                                            dateStyle: 'short',
-                                            timeStyle: 'medium',
-                                        })}
+                                <tr key={e.id} className="align-top">
+                                    <td className={`${td} text-xs whitespace-nowrap text-ink-subtle tabular-nums`}>
+                                        {formatDateTime(e.created_at, 'seconds')}
                                     </td>
-                                    <td className="py-1.5">
+                                    <td className={`${td} whitespace-nowrap`}>
                                         {link ? (
-                                            <Link href={link} className="underline-offset-2 hover:underline">
+                                            <Link
+                                                href={link}
+                                                className="font-medium underline-offset-2 hover:text-primary-ink hover:underline"
+                                            >
                                                 {label}
                                             </Link>
                                         ) : (
                                             label
                                         )}
                                     </td>
-                                    <td className="py-1.5 font-mono text-xs">{e.action}</td>
-                                    <td className="py-1.5">
+                                    <td className={`${td} font-mono text-xs`}>{e.action}</td>
+                                    <td className={td}>
                                         <ActorBadge actor={e.actor} />
                                     </td>
-                                    <td className="py-1.5">
+                                    <td className={td}>
                                         {Object.keys(e.diff).length > 0 && (
-                                            <details>
-                                                <summary className="cursor-pointer text-stone-500">
-                                                    {Object.keys(e.diff).join(', ')}
-                                                </summary>
-                                                <pre className="mt-1 max-w-xl overflow-x-auto rounded bg-stone-50 p-2 text-xs whitespace-pre-wrap">
+                                            <Disclosure summary={Object.keys(e.diff).join(', ')}>
+                                                <pre className="max-w-xl overflow-x-auto rounded-md border border-line bg-subtle p-2 font-mono text-xs whitespace-pre-wrap">
                                                     {JSON.stringify(e.diff, null, 2)}
                                                 </pre>
-                                            </details>
+                                            </Disclosure>
                                         )}
                                     </td>
                                 </tr>
                             );
                         })}
-                    </tbody>
-                </table>
+                    </Table>
+                </Card>
             )}
 
-            <div className="flex gap-3 text-sm">
-                {page > 1 && (
-                    <Link href={pageQuery(page - 1)} className="underline-offset-2 hover:underline">
-                        ← Daha yeni
-                    </Link>
-                )}
-                {more && (
-                    <Link href={pageQuery(page + 1)} className="underline-offset-2 hover:underline">
-                        Daha eski →
-                    </Link>
-                )}
-            </div>
+            {(page > 1 || more) && (
+                <nav aria-label="Sayfalar" className="flex gap-2">
+                    {page > 1 && (
+                        <Link href={pageQuery(page - 1)} className={buttonClass('secondary', 'sm')}>
+                            <ChevronLeft aria-hidden className="size-4" />
+                            Daha yeni
+                        </Link>
+                    )}
+                    {more && (
+                        <Link href={pageQuery(page + 1)} className={buttonClass('secondary', 'sm')}>
+                            Daha eski
+                            <ChevronRight aria-hidden className="size-4" />
+                        </Link>
+                    )}
+                </nav>
+            )}
         </AppLayout>
     );
 }

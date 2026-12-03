@@ -1,3 +1,6 @@
+import { formatNumber } from '../charts/format';
+import Card from '../ui/Card';
+import Table, { td, tdNum, th, thNum } from '../ui/Table';
 import type { Campaign, ChannelDelivery } from './types';
 
 const channelLabels: Record<ChannelDelivery['channel'], string> = { sms: 'SMS', email: 'E-posta' };
@@ -21,50 +24,65 @@ export default function DeliveryPanel({ campaign, delivery }: { campaign: Campai
     const total = delivery.reduce((sum, d) => sum + d.total, 0);
     const done = delivery.reduce((sum, d) => sum + d.total - d.queued, 0);
     const percent = total === 0 ? 100 : Math.round((done / total) * 100);
+    const sending = campaign.stage === 'sending';
 
     return (
-        <section className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-medium">Gönderim</h2>
-                <span className="text-sm text-stone-500">
-                    {campaign.stage === 'sending' ? `${done} / ${total} işlendi` : `${total} mesaj`}
+        <Card
+            title="Gönderim"
+            actions={
+                <span className="text-sm text-ink-muted tabular-nums">
+                    {sending
+                        ? `${formatNumber(done)} / ${formatNumber(total)} işlendi`
+                        : `${formatNumber(total)} mesaj`}
                 </span>
-            </div>
-
-            {campaign.stage === 'sending' && (
-                <div className="h-2 overflow-hidden rounded-full bg-stone-100">
-                    <div className="h-full bg-emerald-600 transition-all" style={{ width: `${percent}%` }} />
+            }
+        >
+            {sending && (
+                <div
+                    role="progressbar"
+                    aria-label="Gönderim ilerlemesi"
+                    aria-valuenow={percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-2 overflow-hidden rounded-full bg-subtle"
+                >
+                    <div
+                        className="h-full w-full origin-left bg-info transition-transform duration-500"
+                        style={{ transform: `scaleX(${percent / 100})` }}
+                    />
                 </div>
             )}
 
             {total === 0 ? (
-                <p className="text-sm text-stone-600">Gönderim anında ulaşılabilir alıcı kalmadı.</p>
+                <p className="text-sm text-ink-muted">Gönderim anında ulaşılabilir alıcı kalmadı.</p>
             ) : (
-                <table className="w-full text-left text-sm">
-                    <thead className="text-stone-500">
-                        <tr>
-                            <th className="py-1 font-normal">Kanal</th>
+                <Table
+                    head={
+                        <>
+                            <th className={th}>Kanal</th>
                             {columns.map((c) => (
-                                <th key={c.key} className="py-1 text-right font-normal">
+                                <th key={c.key} className={thNum}>
                                     {c.label}
                                 </th>
                             ))}
+                        </>
+                    }
+                >
+                    {delivery.map((d) => (
+                        <tr key={d.channel}>
+                            <td className={`${td} font-medium`}>{channelLabels[d.channel]}</td>
+                            {columns.map((c) => (
+                                <td
+                                    key={c.key}
+                                    className={`${tdNum} ${c.key === 'failed' && d.failed > 0 ? 'font-medium text-danger-ink' : ''}`}
+                                >
+                                    {c.emailOnly && d.channel !== 'email' ? '–' : formatNumber(d[c.key])}
+                                </td>
+                            ))}
                         </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100">
-                        {delivery.map((d) => (
-                            <tr key={d.channel}>
-                                <td className="py-1">{channelLabels[d.channel]}</td>
-                                {columns.map((c) => (
-                                    <td key={c.key} className="py-1 text-right tabular-nums">
-                                        {c.emailOnly && d.channel !== 'email' ? '–' : d[c.key]}
-                                    </td>
-                                ))}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+                    ))}
+                </Table>
             )}
-        </section>
+        </Card>
     );
 }

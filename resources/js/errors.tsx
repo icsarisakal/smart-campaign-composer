@@ -51,8 +51,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     render() {
         if (this.state.failed) {
             return (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-800">
-                    <p className="font-medium">Bu sayfa gösterilemedi.</p>
+                <div
+                    role="alert"
+                    className="rounded-lg border border-danger/30 bg-danger-soft p-6 text-sm text-danger-ink"
+                >
+                    <p className="font-semibold">Bu sayfa gösterilemedi.</p>
                     <p className="mt-1">Hata kaydedildi. Sayfayı yenileyip tekrar deneyin.</p>
                 </div>
             );

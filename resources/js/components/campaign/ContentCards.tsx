@@ -1,10 +1,23 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
+import Button from '../ui/Button';
+import Field, { FormAlert, inputClass } from '../ui/Field';
 import PartCard from './PartCard';
 import { partLabels, type Content } from './types';
 
-const input = 'w-full rounded-md border border-stone-300 px-3 py-2 text-sm';
+function FormActions({ processing, onCancel }: { processing: boolean; onCancel: () => void }) {
+    return (
+        <div className="flex gap-2">
+            <Button type="submit" loading={processing}>
+                Kaydet
+            </Button>
+            <Button variant="ghost" onClick={onCancel} disabled={processing}>
+                Vazgeç
+            </Button>
+        </div>
+    );
+}
 
 export function SmsCard({
     campaignId,
@@ -17,6 +30,7 @@ export function SmsCard({
 }) {
     const [editing, setEditing] = useState(false);
     const form = useForm({ body_text: content.sms?.body_text ?? '' });
+    const errors = form.errors as Record<string, string | undefined>;
     const sms = content.sms;
 
     function save(event: React.FormEvent) {
@@ -36,40 +50,41 @@ export function SmsCard({
             stale={content.stale}
             version={content.version}
             editable={editable}
+            editing={editing}
             onEdit={() => setEditing(!editing)}
         >
             {editing ? (
-                <form onSubmit={save} className="flex flex-col gap-3">
-                    <textarea
-                        value={form.data.body_text}
-                        onChange={(e) => form.setData('body_text', e.target.value)}
-                        rows={4}
-                        className={input}
-                    />
-                    <p className="text-xs text-stone-500">
-                        Ret metni otomatik eklenir. Yalnızca {'{{ad}}'} yer tutucusu kullanılabilir. ş, ğ, ı, İ, ç
-                        mesajı 70 karakterlik UCS-2&apos;ye düşürür.
-                    </p>
-                    {(form.errors as Record<string, string | undefined>).content && (
-                        <p className="text-sm whitespace-pre-line text-red-600">
-                            {(form.errors as Record<string, string | undefined>).content}
-                        </p>
-                    )}
-                    <div>
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="rounded-md bg-stone-900 px-4 py-2 text-sm text-white hover:bg-stone-700"
-                        >
-                            Kaydet
-                        </button>
-                    </div>
+                <form onSubmit={save} className="flex flex-col gap-4">
+                    <FormAlert messages={[errors.content]} />
+                    <Field
+                        id={`sms-${content.id}-body`}
+                        label="Mesaj"
+                        error={errors.body_text}
+                        hint={
+                            <>
+                                Ret metni otomatik eklenir. Yalnızca {'{{ad}}'} yer tutucusu kullanılabilir. ş, ğ, ı, İ,
+                                ç mesajı 70 karakterlik UCS-2&apos;ye düşürür.
+                            </>
+                        }
+                    >
+                        <textarea
+                            value={form.data.body_text}
+                            onChange={(e) => form.setData('body_text', e.target.value)}
+                            rows={4}
+                            className={inputClass}
+                        />
+                    </Field>
+                    <FormActions processing={form.processing} onCancel={() => setEditing(false)} />
                 </form>
             ) : (
                 sms && (
                     <div className="flex flex-col gap-2">
-                        <p className="rounded-md bg-stone-50 p-3 text-sm whitespace-pre-line">{sms.message}</p>
-                        <p className={`text-xs ${sms.info.parts > 2 ? 'text-red-600' : 'text-stone-500'}`}>
+                        <p className="rounded-lg rounded-tl-sm border border-line bg-subtle p-4 text-sm leading-relaxed whitespace-pre-line">
+                            {sms.message}
+                        </p>
+                        <p
+                            className={`text-xs tabular-nums ${sms.info.parts > 2 ? 'font-medium text-danger-ink' : 'text-ink-subtle'}`}
+                        >
                             En kötü durumda {sms.info.characters} karakter ·{' '}
                             {sms.info.encoding === 'ucs2' ? 'UCS-2' : 'GSM-7'} · {sms.info.parts} parça
                             {sms.info.non_gsm &&
@@ -102,6 +117,8 @@ export function EmailCard({
         cta_label: blocks?.cta.label ?? '',
         cta_url: blocks?.cta.url ?? '',
     });
+    const errors = form.errors as Record<string, string | undefined>;
+    const id = (name: string) => `email-${content.id}-${name}`;
 
     function save(event: React.FormEvent) {
         event.preventDefault();
@@ -121,93 +138,84 @@ export function EmailCard({
             stale={content.stale}
             version={content.version}
             editable={editable}
+            editing={editing}
             onEdit={() => setEditing(!editing)}
         >
             {editing ? (
-                <form onSubmit={save} className="grid gap-3 text-sm">
-                    <label className="grid gap-1">
-                        Konu
+                <form onSubmit={save} className="grid gap-4">
+                    <FormAlert messages={[errors.content]} />
+                    <Field id={id('subject')} label="Konu" error={errors.subject}>
                         <input
-                            className={input}
+                            className={inputClass}
                             value={form.data.subject}
                             onChange={(e) => form.setData('subject', e.target.value)}
                         />
-                    </label>
-                    <label className="grid gap-1">
-                        Ön metin
+                    </Field>
+                    <Field id={id('preheader')} label="Ön metin" error={errors.preheader}>
                         <input
-                            className={input}
+                            className={inputClass}
                             value={form.data.preheader}
                             onChange={(e) => form.setData('preheader', e.target.value)}
                         />
-                    </label>
-                    <label className="grid gap-1">
-                        Başlık
+                    </Field>
+                    <Field id={id('headline')} label="Başlık" error={errors.headline}>
                         <input
-                            className={input}
+                            className={inputClass}
                             value={form.data.headline}
                             onChange={(e) => form.setData('headline', e.target.value)}
                         />
-                    </label>
-                    <label className="grid gap-1">
-                        Paragraflar (boş satırla ayırın)
+                    </Field>
+                    <Field
+                        id={id('paragraphs')}
+                        label="Paragraflar"
+                        hint="Paragrafları boş satırla ayırın."
+                        error={errors.paragraphs}
+                    >
                         <textarea
-                            className={input}
+                            className={inputClass}
                             rows={8}
                             value={form.data.paragraphs}
                             onChange={(e) => form.setData('paragraphs', e.target.value)}
                         />
-                    </label>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="grid gap-1">
-                            Buton metni
+                    </Field>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Field id={id('cta-label')} label="Buton metni" error={errors.cta_label}>
                             <input
-                                className={input}
+                                className={inputClass}
                                 value={form.data.cta_label}
                                 onChange={(e) => form.setData('cta_label', e.target.value)}
                             />
-                        </label>
-                        <label className="grid gap-1">
-                            Buton linki
+                        </Field>
+                        <Field id={id('cta-url')} label="Buton linki" error={errors.cta_url}>
                             <input
-                                className={input}
+                                inputMode="url"
+                                className={inputClass}
                                 value={form.data.cta_url}
                                 onChange={(e) => form.setData('cta_url', e.target.value)}
                             />
-                        </label>
+                        </Field>
                     </div>
-                    {(form.errors as Record<string, string | undefined>).content && (
-                        <p className="whitespace-pre-line text-red-600">
-                            {(form.errors as Record<string, string | undefined>).content}
-                        </p>
-                    )}
-                    <div>
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="rounded-md bg-stone-900 px-4 py-2 text-white hover:bg-stone-700"
-                        >
-                            Kaydet
-                        </button>
-                    </div>
+                    <FormActions processing={form.processing} onCancel={() => setEditing(false)} />
                 </form>
             ) : (
                 blocks && (
                     <div className="flex flex-col gap-3">
-                        <div className="text-sm">
-                            <p>
-                                <span className="text-stone-500">Konu:</span> {blocks.subject}
-                            </p>
-                            <p>
-                                <span className="text-stone-500">Ön metin:</span> {blocks.preheader}
-                            </p>
-                        </div>
+                        <dl className="grid gap-1.5 rounded-md border border-line bg-subtle px-4 py-3 text-sm">
+                            <div className="flex gap-3">
+                                <dt className="w-16 shrink-0 text-ink-subtle">Konu</dt>
+                                <dd className="font-medium">{blocks.subject}</dd>
+                            </div>
+                            <div className="flex gap-3">
+                                <dt className="w-16 shrink-0 text-ink-subtle">Ön metin</dt>
+                                <dd className="text-ink-muted">{blocks.preheader}</dd>
+                            </div>
+                        </dl>
                         {content.html && (
                             <iframe
                                 title={`${partLabels[content.part]} önizlemesi`}
                                 sandbox=""
                                 srcDoc={content.html}
-                                className="h-[520px] w-full rounded border border-stone-100"
+                                className="h-[520px] w-full rounded-md border border-line bg-white"
                             />
                         )}
                     </div>

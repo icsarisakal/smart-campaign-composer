@@ -1,6 +1,11 @@
+import { FlaskConical } from 'lucide-react';
+
 import GroupedBarChart from '../charts/GroupedBarChart';
 import TimeSeriesChart from '../charts/TimeSeriesChart';
 import { formatBucket, formatMoney, formatNumber, formatPercent } from '../charts/format';
+import Card from '../ui/Card';
+import Stat from '../ui/Stat';
+import Table, { td, tdNum, th, thNum } from '../ui/Table';
 import type { ABTest, Funnel, Results } from './types';
 
 const channelLabels = { sms: 'SMS', email: 'E-posta' } as const;
@@ -20,76 +25,73 @@ export default function ResultsPanel({ results }: { results: Results }) {
     const rows = variants ? report.funnels : report.channels;
 
     return (
-        <section className="flex flex-col gap-6 rounded-lg border border-stone-200 bg-white p-6">
-            <h2 className="font-medium">Sonuçlar</h2>
-
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-                <Tile
+        <Card title="Sonuçlar">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                <Stat
                     label="Gönderildi"
                     value={formatNumber(total.sent)}
                     note={`${formatNumber(total.messages)} mesajdan`}
                 />
-                <Tile
+                <Stat
                     label="İletim"
                     value={formatPercent(total.rates.delivery)}
                     note={`${formatNumber(total.delivered)} iletildi`}
                 />
-                <Tile
+                <Stat
                     label="Açılma (e-posta)"
                     value={formatPercent(total.rates.open)}
                     note={`${formatNumber(total.opened)} açıldı`}
                 />
-                <Tile
+                <Stat
                     label="Tıklama"
                     value={formatPercent(total.rates.click)}
                     note={`${formatNumber(total.clicked)} tık`}
                 />
-                <Tile
+                <Stat
                     label="Dönüşüm"
                     value={formatPercent(total.rates.conversion)}
                     note={`${formatNumber(total.converted)} dönüşüm`}
                 />
-                <Tile
+                <Stat
                     label="Gelir"
                     value={formatMoney(total.revenue)}
                     note={`${formatNumber(total.unsubscribed)} abonelikten çıktı`}
                 />
             </dl>
 
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                    <thead className="text-stone-500">
-                        <tr>
-                            <th className="py-1 font-normal">Kanal</th>
-                            <th className="py-1 text-right font-normal">Mesaj</th>
-                            <th className="py-1 text-right font-normal">Atlandı</th>
-                            <th className="py-1 text-right font-normal">Gönderildi</th>
-                            <th className="py-1 text-right font-normal">İletim</th>
-                            <th className="py-1 text-right font-normal">Açılma</th>
-                            <th className="py-1 text-right font-normal">Tıklama</th>
-                            <th className="py-1 text-right font-normal">Dönüşüm</th>
-                            <th className="py-1 text-right font-normal">Ret</th>
-                            <th className="py-1 text-right font-normal">Gelir</th>
+            <div className="flex flex-col gap-2">
+                <Table
+                    head={
+                        <>
+                            <th className={th}>Kanal</th>
+                            <th className={thNum}>Mesaj</th>
+                            <th className={thNum}>Atlandı</th>
+                            <th className={thNum}>Gönderildi</th>
+                            <th className={thNum}>İletim</th>
+                            <th className={thNum}>Açılma</th>
+                            <th className={thNum}>Tıklama</th>
+                            <th className={thNum}>Dönüşüm</th>
+                            <th className={thNum}>Ret</th>
+                            <th className={thNum}>Gelir</th>
+                        </>
+                    }
+                >
+                    {rows.map((f) => (
+                        <tr key={funnelLabel(f)}>
+                            <td className={`${td} font-medium`}>{funnelLabel(f)}</td>
+                            <td className={tdNum}>{formatNumber(f.messages)}</td>
+                            <td className={tdNum}>{formatNumber(f.skipped)}</td>
+                            <td className={tdNum}>{formatNumber(f.sent)}</td>
+                            <td className={tdNum}>{formatPercent(f.rates.delivery)}</td>
+                            <td className={tdNum}>{formatPercent(f.rates.open)}</td>
+                            <td className={tdNum}>{formatPercent(f.rates.click)}</td>
+                            <td className={tdNum}>{formatPercent(f.rates.conversion)}</td>
+                            <td className={tdNum}>{formatPercent(f.rates.unsubscribe)}</td>
+                            <td className={tdNum}>{formatMoney(f.revenue)}</td>
                         </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100 tabular-nums">
-                        {rows.map((f) => (
-                            <tr key={funnelLabel(f)}>
-                                <td className="py-1">{funnelLabel(f)}</td>
-                                <td className="py-1 text-right">{formatNumber(f.messages)}</td>
-                                <td className="py-1 text-right">{formatNumber(f.skipped)}</td>
-                                <td className="py-1 text-right">{formatNumber(f.sent)}</td>
-                                <td className="py-1 text-right">{formatPercent(f.rates.delivery)}</td>
-                                <td className="py-1 text-right">{formatPercent(f.rates.open)}</td>
-                                <td className="py-1 text-right">{formatPercent(f.rates.click)}</td>
-                                <td className="py-1 text-right">{formatPercent(f.rates.conversion)}</td>
-                                <td className="py-1 text-right">{formatPercent(f.rates.unsubscribe)}</td>
-                                <td className="py-1 text-right">{formatMoney(f.revenue)}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-                <p className="mt-2 text-xs text-stone-500">
+                    ))}
+                </Table>
+                <p className="text-xs text-ink-subtle">
                     İletim gönderilenlere, diğer oranlar iletilenlere göre. Gelir sağlayıcının bildirdiği dönüşüm
                     tutarlarıdır.
                 </p>
@@ -99,8 +101,8 @@ export default function ResultsPanel({ results }: { results: Results }) {
 
             {timeline.points.length > 1 && (
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <figure>
-                        <figcaption className="mb-2 text-sm text-stone-600">İletilen mesajlar</figcaption>
+                    <figure className="flex flex-col gap-2">
+                        <figcaption className="text-sm font-medium text-ink-muted">İletilen mesajlar</figcaption>
                         <TimeSeriesChart
                             data={timeline.points}
                             x="at"
@@ -108,8 +110,8 @@ export default function ResultsPanel({ results }: { results: Results }) {
                             formatX={(at) => formatBucket(at, timeline.bucket_seconds)}
                         />
                     </figure>
-                    <figure>
-                        <figcaption className="mb-2 text-sm text-stone-600">Etkileşim</figcaption>
+                    <figure className="flex flex-col gap-2">
+                        <figcaption className="text-sm font-medium text-ink-muted">Etkileşim</figcaption>
                         <TimeSeriesChart
                             data={timeline.points}
                             x="at"
@@ -123,17 +125,7 @@ export default function ResultsPanel({ results }: { results: Results }) {
                     </figure>
                 </div>
             )}
-        </section>
-    );
-}
-
-function Tile({ label, value, note }: { label: string; value: string; note: string }) {
-    return (
-        <div className="rounded-md border border-stone-100 bg-stone-50 px-3 py-2">
-            <dt className="text-xs text-stone-500">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-            <dd className="text-xs text-stone-500">{note}</dd>
-        </div>
+        </Card>
     );
 }
 
@@ -154,10 +146,13 @@ function ABTestCard({ test }: { test: ABTest }) {
     ];
 
     return (
-        <div className="grid gap-4 rounded-md border border-stone-100 p-4 lg:grid-cols-2">
+        <div className="grid gap-4 rounded-md border border-line bg-canvas p-4 lg:grid-cols-2">
             <div className="flex flex-col gap-2 text-sm">
-                <h3 className="font-medium">A/B testi</h3>
-                <p className="text-stone-600">
+                <h3 className="flex items-center gap-2 font-semibold">
+                    <FlaskConical aria-hidden className="size-4 text-ink-subtle" />
+                    A/B testi
+                </h3>
+                <p className="text-ink-muted">
                     İletilen: A {formatNumber(test.delivered_a)}, B {formatNumber(test.delivered_b)}. İki oranlı
                     z-testi, eşik p &lt; 0,05.
                 </p>

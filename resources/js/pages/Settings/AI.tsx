@@ -1,5 +1,10 @@
 import { Form } from '@inertiajs/react';
+import { Save } from 'lucide-react';
 
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import Field, { FieldError, inputClass } from '../../components/ui/Field';
+import Table, { td, tdNum, th, thNum } from '../../components/ui/Table';
 import AppLayout from '../../layouts/AppLayout';
 
 type Model = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-5';
@@ -19,99 +24,94 @@ interface Props {
 
 export default function AI({ settings, models, usage }: Props) {
     return (
-        <AppLayout title="AI ayarları">
+        <AppLayout
+            title="AI ayarları"
+            description="Claude'un hangi modelle çalışacağını ve maliyetini buradan yönetin."
+        >
             <Form action="/settings/ai" method="put" className="flex flex-col gap-6">
                 {({ errors, processing }) => (
                     <>
-                        <section className="rounded-lg border border-stone-200 bg-white p-6">
-                            <h2 className="font-medium">Model</h2>
-                            <p className="mt-1 text-sm text-stone-500">
-                                Plan, segment, içerik ve özet adımları bu modelle üretilir. Değişiklik bir sonraki
-                                çağrıdan itibaren geçerlidir. Fiyatlar 1 milyon token başına girdi / çıktı.
-                            </p>
-                            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                                {models.map((option) => (
-                                    <label
-                                        key={option.value}
-                                        className="flex cursor-pointer flex-col gap-2 rounded-md border border-stone-200 p-4 transition has-checked:border-stone-900 has-checked:ring-1 has-checked:ring-stone-900"
-                                    >
-                                        <span className="flex items-center gap-2">
-                                            <input
-                                                type="radio"
-                                                name="model"
-                                                value={option.value}
-                                                defaultChecked={option.value === settings.model}
-                                                className="accent-stone-900"
-                                            />
-                                            <span className="text-sm font-medium">{option.label}</span>
-                                        </span>
-                                        <span className="text-xs font-medium text-stone-700">{option.price}</span>
-                                        <span className="text-xs text-stone-500">{option.description}</span>
-                                    </label>
-                                ))}
-                            </div>
-                            {errors.model && <p className="mt-2 text-sm text-red-600">{errors.model}</p>}
-                        </section>
+                        <Card
+                            title="Model"
+                            description="Plan, segment, içerik ve özet adımları bu modelle üretilir. Değişiklik bir sonraki çağrıdan itibaren geçerlidir. Fiyatlar 1 milyon token başına girdi / çıktı."
+                        >
+                            <fieldset>
+                                <legend className="sr-only">Model</legend>
+                                <div className="grid gap-3 sm:grid-cols-3">
+                                    {models.map((option) => (
+                                        <label
+                                            key={option.value}
+                                            className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4 transition-colors duration-150 hover:border-line-strong has-checked:border-primary has-checked:bg-primary-soft has-checked:ring-1 has-checked:ring-primary"
+                                        >
+                                            <span className="flex items-center gap-2">
+                                                <input
+                                                    type="radio"
+                                                    name="model"
+                                                    value={option.value}
+                                                    defaultChecked={option.value === settings.model}
+                                                    className="size-4"
+                                                />
+                                                <span className="text-sm font-semibold">{option.label}</span>
+                                            </span>
+                                            <span className="text-xs font-medium text-ink tabular-nums">
+                                                {option.price}
+                                            </span>
+                                            <span className="text-xs text-ink-muted">{option.description}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
+                            <FieldError message={errors.model} />
+                        </Card>
 
-                        <section className="rounded-lg border border-stone-200 bg-white p-6">
-                            <h2 className="font-medium">Yedek model</h2>
-                            <p className="mt-1 text-sm text-stone-500">
-                                Ana model isteği reddederse ya da tekrar denemelere rağmen ulaşılamazsa istek bu modelle
-                                bir kez daha denenir. Ana modelle aynı seçilirse yedek kapalı sayılır.
-                            </p>
-                            <select
-                                name="fallback"
-                                defaultValue={settings.fallback}
-                                className="mt-4 w-full max-w-xs rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
-                            >
-                                {models.map((option) => (
-                                    <option key={option.value} value={option.value}>
-                                        {option.label}
-                                    </option>
-                                ))}
-                                <option value="">Kapalı</option>
-                            </select>
-                            {errors.fallback && <p className="mt-2 text-sm text-red-600">{errors.fallback}</p>}
-                        </section>
+                        <Card
+                            title="Yedek model"
+                            description="Ana model isteği reddederse ya da tekrar denemelere rağmen ulaşılamazsa istek bu modelle bir kez daha denenir. Ana modelle aynı seçilirse yedek kapalı sayılır."
+                        >
+                            <Field id="fallback" label="Yedek model" error={errors.fallback} className="max-w-xs">
+                                <select name="fallback" defaultValue={settings.fallback} className={inputClass}>
+                                    {models.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                    <option value="">Kapalı</option>
+                                </select>
+                            </Field>
+                        </Card>
 
                         <div>
-                            <button
-                                type="submit"
-                                disabled={processing}
-                                className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 disabled:opacity-50"
-                            >
+                            <Button type="submit" icon={Save} loading={processing}>
                                 {processing ? 'Kaydediliyor…' : 'Kaydet'}
-                            </button>
+                            </Button>
                         </div>
                     </>
                 )}
             </Form>
 
-            <section className="rounded-lg border border-stone-200 bg-white p-6">
-                <h2 className="font-medium">Son 30 gün</h2>
+            <Card title="Son 30 gün">
                 {usage && usage.length > 0 ? (
-                    <table className="mt-4 w-full text-left text-sm">
-                        <thead className="text-stone-500">
-                            <tr>
-                                <th className="py-2 font-normal">Model</th>
-                                <th className="py-2 font-normal">Çağrı</th>
-                                <th className="py-2 font-normal">Maliyet (USD)</th>
+                    <Table
+                        head={
+                            <>
+                                <th className={th}>Model</th>
+                                <th className={thNum}>Çağrı</th>
+                                <th className={thNum}>Maliyet (USD)</th>
+                            </>
+                        }
+                    >
+                        {usage.map((row) => (
+                            <tr key={row.model}>
+                                <td className={td}>{row.model}</td>
+                                <td className={tdNum}>{row.calls}</td>
+                                <td className={tdNum}>{row.cost}</td>
                             </tr>
-                        </thead>
-                        <tbody className="divide-y divide-stone-100">
-                            {usage.map((row) => (
-                                <tr key={row.model}>
-                                    <td className="py-2">{row.model}</td>
-                                    <td className="py-2">{row.calls}</td>
-                                    <td className="py-2">{row.cost}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                        ))}
+                    </Table>
                 ) : (
-                    <p className="mt-1 text-sm text-stone-500">Henüz AI çağrısı yok.</p>
+                    <p className="text-sm text-ink-muted">Henüz AI çağrısı yok.</p>
                 )}
-            </section>
+            </Card>
         </AppLayout>
     );
 }

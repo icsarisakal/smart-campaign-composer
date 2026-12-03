@@ -1,5 +1,11 @@
 import { Form, Link } from '@inertiajs/react';
+import { Copy, Palette, Pencil, Star } from 'lucide-react';
 
+import { formatDateTime } from '../../components/charts/format';
+import Badge from '../../components/ui/Badge';
+import Button, { buttonClass } from '../../components/ui/Button';
+import Card, { cardClass } from '../../components/ui/Card';
+import Field, { inputClass } from '../../components/ui/Field';
 import AppLayout from '../../layouts/AppLayout';
 
 interface Theme {
@@ -11,74 +17,75 @@ interface Theme {
 
 export default function Index({ themes }: { themes: Theme[] }) {
     return (
-        <AppLayout title="E-posta temaları">
-            <p className="-mt-3 text-sm text-stone-500">
-                Kampanya e-postaları varsayılan temaya yerleştirilir. Temayı elle ya da Claude ile sohbet ederek
-                düzenleyebilirsiniz; her değişiklik bir sürüm olarak saklanır.
-            </p>
-
-            <section className="divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white">
+        <AppLayout
+            title="E-posta temaları"
+            description="Kampanya e-postaları varsayılan temaya yerleştirilir. Temayı elle ya da Claude ile sohbet ederek düzenleyebilirsiniz; her değişiklik bir sürüm olarak saklanır."
+        >
+            <ul className={`${cardClass} divide-y divide-line overflow-hidden`}>
                 {themes.map((theme) => (
-                    <div key={theme.id} className="flex items-center justify-between gap-4 px-6 py-4">
-                        <div>
-                            <Link href={`/themes/${theme.id}`} className="font-medium hover:underline">
-                                {theme.name}
-                            </Link>
-                            {theme.is_default && (
-                                <span className="ml-2 rounded bg-stone-900 px-2 py-0.5 text-xs text-white">
-                                    Varsayılan
-                                </span>
-                            )}
-                            <p className="text-xs text-stone-500">
-                                Son değişiklik {new Date(theme.updated_at).toLocaleString('tr-TR')}
-                            </p>
+                    <li key={theme.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
+                        <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-subtle">
+                                <Palette aria-hidden className="size-4" />
+                            </span>
+                            <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Link
+                                        href={`/themes/${theme.id}`}
+                                        className="font-medium underline-offset-2 hover:text-primary-ink hover:underline"
+                                    >
+                                        {theme.name}
+                                    </Link>
+                                    {theme.is_default && (
+                                        <Badge tone="primary" icon={Star}>
+                                            Varsayılan
+                                        </Badge>
+                                    )}
+                                </div>
+                                <p className="text-xs text-ink-subtle">
+                                    Son değişiklik {formatDateTime(theme.updated_at, 'short')}
+                                </p>
+                            </div>
                         </div>
                         <div className="flex gap-2">
                             {!theme.is_default && (
                                 <Form action={`/themes/${theme.id}/default`} method="post">
                                     {({ processing }) => (
-                                        <button
+                                        <Button
                                             type="submit"
-                                            disabled={processing}
-                                            className="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50"
+                                            variant="ghost"
+                                            size="sm"
+                                            icon={Star}
+                                            loading={processing}
                                         >
                                             Varsayılan yap
-                                        </button>
+                                        </Button>
                                     )}
                                 </Form>
                             )}
-                            <Link
-                                href={`/themes/${theme.id}`}
-                                className="rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white hover:bg-stone-700"
-                            >
+                            <Link href={`/themes/${theme.id}`} className={buttonClass('secondary', 'sm')}>
+                                <Pencil aria-hidden className="size-3.5" />
                                 Düzenle
                             </Link>
                         </div>
-                    </div>
+                    </li>
                 ))}
-            </section>
+            </ul>
 
-            <Form action="/themes" method="post" className="flex flex-wrap items-start gap-3">
-                {({ errors, processing }) => (
-                    <>
-                        <div>
-                            <input
-                                name="name"
-                                placeholder="Yeni tema adı"
-                                className="rounded-md border border-stone-300 px-3 py-2 text-sm"
-                            />
-                            {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name}</p>}
-                        </div>
-                        <button
-                            type="submit"
-                            disabled={processing}
-                            className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm hover:bg-stone-50"
-                        >
-                            Varsayılandan kopyala
-                        </button>
-                    </>
-                )}
-            </Form>
+            <Card title="Yeni tema" description="Varsayılan temanın bir kopyasıyla başlar." className="max-w-xl">
+                <Form action="/themes" method="post" className="flex flex-wrap items-end gap-3">
+                    {({ errors, processing }) => (
+                        <>
+                            <Field id="theme-name" label="Tema adı" error={errors.name} className="min-w-56 flex-1">
+                                <input name="name" placeholder="Örn. Bayram teması" className={inputClass} />
+                            </Field>
+                            <Button type="submit" variant="secondary" icon={Copy} loading={processing}>
+                                Varsayılandan kopyala
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            </Card>
         </AppLayout>
     );
 }

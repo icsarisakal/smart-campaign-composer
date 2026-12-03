@@ -1,10 +1,27 @@
 import { Link } from '@inertiajs/react';
+import {
+    Banknote,
+    Inbox,
+    MailOpen,
+    Megaphone,
+    MousePointerClick,
+    Plus,
+    Send,
+    ShoppingCart,
+    Truck,
+    UserMinus,
+} from 'lucide-react';
 
 import { channelLabels, type Channel } from '../../components/SegmentPreview';
 import type { Funnel } from '../../components/campaign/types';
 import GroupedBarChart from '../../components/charts/GroupedBarChart';
 import TimeSeriesChart from '../../components/charts/TimeSeriesChart';
-import { formatMoney, formatNumber, formatPercent } from '../../components/charts/format';
+import { formatDateTime, formatMoney, formatNumber, formatPercent } from '../../components/charts/format';
+import { buttonClass } from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import EmptyState from '../../components/ui/EmptyState';
+import Stat from '../../components/ui/Stat';
+import Table, { td, tdNum, th, thNum } from '../../components/ui/Table';
 import AppLayout from '../../layouts/AppLayout';
 
 interface Day {
@@ -48,38 +65,81 @@ export default function Index({ dashboard, periods }: { dashboard: Dashboard; pe
     ];
 
     return (
-        <AppLayout title="Dashboard">
-            <nav className="-mt-3 flex gap-2 text-sm" aria-label="Dönem">
-                {periods.map((days) => (
-                    <Link
-                        key={days}
-                        href={`/dashboard?days=${days}`}
-                        preserveScroll
-                        className={`rounded-full px-3 py-1 ${days === dashboard.days ? 'bg-stone-900 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'}`}
-                    >
-                        Son {days} gün
-                    </Link>
-                ))}
-            </nav>
-
+        <AppLayout
+            title="Dashboard"
+            description="Seçilen dönemde gönderilen kampanyaların toplamı."
+            actions={
+                <nav
+                    aria-label="Dönem"
+                    className="inline-flex rounded-md border border-line bg-surface p-0.5 shadow-xs"
+                >
+                    {periods.map((days) => {
+                        const active = days === dashboard.days;
+                        return (
+                            <Link
+                                key={days}
+                                href={`/dashboard?days=${days}`}
+                                preserveScroll
+                                aria-current={active ? 'page' : undefined}
+                                className={`rounded px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                                    active ? 'bg-primary-soft text-primary-ink' : 'text-ink-muted hover:text-ink'
+                                }`}
+                            >
+                                Son {days} gün
+                            </Link>
+                        );
+                    })}
+                </nav>
+            }
+        >
             {dashboard.campaigns === 0 ? (
-                <p className="text-sm text-stone-600">Bu dönemde gönderilmiş kampanya yok.</p>
+                <EmptyState
+                    icon={Inbox}
+                    title="Bu dönemde gönderilmiş kampanya yok"
+                    action={
+                        <Link href="/campaigns/create" className={buttonClass('primary')}>
+                            <Plus aria-hidden className="size-4" />
+                            Yeni kampanya
+                        </Link>
+                    }
+                >
+                    Daha uzun bir dönem seçin ya da doğal dille bir brief yazarak ilk kampanyayı başlatın.
+                </EmptyState>
             ) : (
                 <>
-                    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                        <Tile label="Kampanya" value={formatNumber(dashboard.campaigns)} />
-                        <Tile label="Gönderilen mesaj" value={formatNumber(total.sent)} />
-                        <Tile label="İletim" value={formatPercent(total.rates.delivery)} />
-                        <Tile label="Açılma (e-posta)" value={formatPercent(total.rates.open)} />
-                        <Tile label="Tıklama" value={formatPercent(total.rates.click)} />
-                        <Tile label="Dönüşüm" value={formatPercent(total.rates.conversion)} />
-                        <Tile label="Gelir" value={formatMoney(total.revenue)} />
-                        <Tile label="Abonelikten çıkan" value={formatNumber(total.unsubscribed)} />
+                    <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        <Stat size="lg" icon={Megaphone} label="Kampanya" value={formatNumber(dashboard.campaigns)} />
+                        <Stat size="lg" icon={Send} label="Gönderilen mesaj" value={formatNumber(total.sent)} />
+                        <Stat size="lg" icon={Truck} label="İletim" value={formatPercent(total.rates.delivery)} />
+                        <Stat
+                            size="lg"
+                            icon={MailOpen}
+                            label="Açılma (e-posta)"
+                            value={formatPercent(total.rates.open)}
+                        />
+                        <Stat
+                            size="lg"
+                            icon={MousePointerClick}
+                            label="Tıklama"
+                            value={formatPercent(total.rates.click)}
+                        />
+                        <Stat
+                            size="lg"
+                            icon={ShoppingCart}
+                            label="Dönüşüm"
+                            value={formatPercent(total.rates.conversion)}
+                        />
+                        <Stat size="lg" icon={Banknote} label="Gelir" value={formatMoney(total.revenue)} />
+                        <Stat
+                            size="lg"
+                            icon={UserMinus}
+                            label="Abonelikten çıkan"
+                            value={formatNumber(total.unsubscribed)}
+                        />
                     </dl>
 
-                    <section className="grid gap-6 rounded-lg border border-stone-200 bg-white p-6 lg:grid-cols-2">
-                        <figure>
-                            <figcaption className="mb-2 text-sm text-stone-600">Günlük gönderim ve iletim</figcaption>
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <Card title="Günlük gönderim ve iletim">
                             <TimeSeriesChart
                                 data={dashboard.daily}
                                 x="date"
@@ -89,9 +149,8 @@ export default function Index({ dashboard, periods }: { dashboard: Dashboard; pe
                                 ]}
                                 formatX={formatDay}
                             />
-                        </figure>
-                        <figure>
-                            <figcaption className="mb-2 text-sm text-stone-600">Günlük tıklama ve dönüşüm</figcaption>
+                        </Card>
+                        <Card title="Günlük tıklama ve dönüşüm">
                             <TimeSeriesChart
                                 data={dashboard.daily}
                                 x="date"
@@ -101,9 +160,8 @@ export default function Index({ dashboard, periods }: { dashboard: Dashboard; pe
                                 ]}
                                 formatX={formatDay}
                             />
-                        </figure>
-                        <figure>
-                            <figcaption className="mb-2 text-sm text-stone-600">Günlük gelir</figcaption>
+                        </Card>
+                        <Card title="Günlük gelir">
                             <TimeSeriesChart
                                 data={dashboard.daily}
                                 x="date"
@@ -111,9 +169,8 @@ export default function Index({ dashboard, periods }: { dashboard: Dashboard; pe
                                 formatX={formatDay}
                                 formatY={formatMoney}
                             />
-                        </figure>
-                        <figure>
-                            <figcaption className="mb-2 text-sm text-stone-600">Kanal karşılaştırması</figcaption>
+                        </Card>
+                        <Card title="Kanal karşılaştırması">
                             <GroupedBarChart
                                 data={channelRates}
                                 category="metric"
@@ -123,56 +180,58 @@ export default function Index({ dashboard, periods }: { dashboard: Dashboard; pe
                                 }))}
                                 format={(v) => formatPercent(v)}
                             />
-                        </figure>
-                    </section>
+                        </Card>
+                    </div>
 
-                    <section className="rounded-lg border border-stone-200 bg-white p-6">
-                        <h2 className="mb-3 font-medium">Son gönderilen kampanyalar</h2>
-                        <table className="w-full text-left text-sm">
-                            <thead className="text-stone-500">
-                                <tr>
-                                    <th className="py-1 font-normal">Kampanya</th>
-                                    <th className="py-1 font-normal">Gönderim</th>
-                                    <th className="py-1 text-right font-normal">Gönderildi</th>
-                                    <th className="py-1 text-right font-normal">İletim</th>
-                                    <th className="py-1 text-right font-normal">Tıklama</th>
-                                    <th className="py-1 text-right font-normal">Dönüşüm</th>
-                                    <th className="py-1 text-right font-normal">Gelir</th>
+                    <Card
+                        title="Son gönderilen kampanyalar"
+                        actions={
+                            <Link
+                                href="/campaigns"
+                                className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
+                            >
+                                Bütün kampanyalar
+                            </Link>
+                        }
+                    >
+                        <Table
+                            head={
+                                <>
+                                    <th className={th}>Kampanya</th>
+                                    <th className={th}>Gönderim</th>
+                                    <th className={thNum}>Gönderildi</th>
+                                    <th className={thNum}>İletim</th>
+                                    <th className={thNum}>Tıklama</th>
+                                    <th className={thNum}>Dönüşüm</th>
+                                    <th className={thNum}>Gelir</th>
+                                </>
+                            }
+                        >
+                            {dashboard.recent.map((c) => (
+                                <tr key={c.id} className="hover:bg-canvas">
+                                    <td className={td}>
+                                        <Link
+                                            href={`/campaigns/${c.id}`}
+                                            className="font-medium underline-offset-2 hover:text-primary-ink hover:underline"
+                                        >
+                                            {c.name}
+                                        </Link>
+                                        <span className="block text-xs text-ink-subtle">
+                                            {(c.channels ?? []).map((ch) => channelLabels[ch]).join(' + ')}
+                                        </span>
+                                    </td>
+                                    <td className={`${td} whitespace-nowrap text-ink-muted tabular-nums`}>
+                                        {c.sent_at ? formatDateTime(c.sent_at, 'short') : '–'}
+                                    </td>
+                                    <td className={tdNum}>{formatNumber(c.total.sent)}</td>
+                                    <td className={tdNum}>{formatPercent(c.total.rates.delivery)}</td>
+                                    <td className={tdNum}>{formatPercent(c.total.rates.click)}</td>
+                                    <td className={tdNum}>{formatPercent(c.total.rates.conversion)}</td>
+                                    <td className={tdNum}>{formatMoney(c.total.revenue)}</td>
                                 </tr>
-                            </thead>
-                            <tbody className="divide-y divide-stone-100 tabular-nums">
-                                {dashboard.recent.map((c) => (
-                                    <tr key={c.id}>
-                                        <td className="py-1">
-                                            <Link
-                                                href={`/campaigns/${c.id}`}
-                                                className="underline-offset-2 hover:underline"
-                                            >
-                                                {c.name}
-                                            </Link>
-                                            <span className="ml-2 text-xs text-stone-500">
-                                                {(c.channels ?? []).map((ch) => channelLabels[ch]).join(' + ')}
-                                            </span>
-                                        </td>
-                                        <td className="py-1 text-stone-600">
-                                            {c.sent_at
-                                                ? new Date(c.sent_at).toLocaleString('tr-TR', {
-                                                      timeZone: 'Europe/Istanbul',
-                                                      dateStyle: 'short',
-                                                      timeStyle: 'short',
-                                                  })
-                                                : '–'}
-                                        </td>
-                                        <td className="py-1 text-right">{formatNumber(c.total.sent)}</td>
-                                        <td className="py-1 text-right">{formatPercent(c.total.rates.delivery)}</td>
-                                        <td className="py-1 text-right">{formatPercent(c.total.rates.click)}</td>
-                                        <td className="py-1 text-right">{formatPercent(c.total.rates.conversion)}</td>
-                                        <td className="py-1 text-right">{formatMoney(c.total.revenue)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </section>
+                            ))}
+                        </Table>
+                    </Card>
                 </>
             )}
         </AppLayout>
@@ -181,13 +240,4 @@ export default function Index({ dashboard, periods }: { dashboard: Dashboard; pe
 
 function rateBy(channels: Funnel[], rate: (f: Funnel) => number) {
     return Object.fromEntries(channels.map((c) => [c.channel ?? '', rate(c)]));
-}
-
-function Tile({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="rounded-lg border border-stone-200 bg-white px-4 py-3">
-            <dt className="text-xs text-stone-500">{label}</dt>
-            <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
-        </div>
-    );
 }

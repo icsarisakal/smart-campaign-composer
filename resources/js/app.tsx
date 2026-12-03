@@ -8,6 +8,6 @@ listenForErrors();
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: '#F53003',
+        color: '#4F46E5',
     },
 });

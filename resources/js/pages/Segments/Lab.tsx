@@ -1,10 +1,15 @@
 import { useForm } from '@inertiajs/react';
+import { BookOpen, Eye, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
 import SegmentPreview, { channelLabels, type Channel, type Preview } from '../../components/SegmentPreview';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import Disclosure from '../../components/ui/Disclosure';
+import Field, { FieldError, inputClass, monoInputClass } from '../../components/ui/Field';
 import AppLayout from '../../layouts/AppLayout';
 
-interface Field {
+interface CatalogField {
     field: string;
     label: string;
     type: 'number' | 'enum' | 'boolean';
@@ -14,8 +19,8 @@ interface Field {
 }
 
 interface Catalog {
-    fields: Field[];
-    events: { event_type: string; label: string; filters: Field[] }[];
+    fields: CatalogField[];
+    events: { event_type: string; label: string; filters: CatalogField[] }[];
 }
 
 interface Props {
@@ -68,80 +73,89 @@ export default function Lab({ catalog, example, model }: Props) {
     }
 
     return (
-        <AppLayout title="Segment Lab">
-            <p className="-mt-3 text-sm text-stone-500">
-                Kitleyi doğal dille tarif edin; Claude ({model}) bir segment tanımı yazsın. Tanımı JSON olarak
-                düzenleyip kimlere ulaşacağını önizleyin. AI SQL yazmaz: tanım izinli alan kataloğuna göre doğrulanır ve
-                parametreli sorguya çevrilir.
-            </p>
-
+        <AppLayout
+            title="Segment Lab"
+            description={
+                <>
+                    Kitleyi doğal dille tarif edin; Claude ({model}) bir segment tanımı yazsın. Tanımı JSON olarak
+                    düzenleyip kimlere ulaşacağını önizleyin. AI SQL yazmaz: tanım izinli alan kataloğuna göre
+                    doğrulanır ve parametreli sorguya çevrilir.
+                </>
+            }
+        >
             <div className="grid gap-6 lg:grid-cols-2">
-                <form
-                    onSubmit={generate}
-                    className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6"
+                <Card
+                    title={
+                        <span className="flex items-center gap-2">
+                            <span className="flex size-6 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary-ink">
+                                1
+                            </span>
+                            Kitle tarifi
+                        </span>
+                    }
                 >
-                    <h2 className="font-medium">Kitle tarifi</h2>
-                    <textarea
-                        value={draft.data.description}
-                        onChange={(e) => draft.setData('description', e.target.value)}
-                        rows={6}
-                        placeholder="Örn. İstanbul'da yaşayan, son 60 günde en az 3 kez kozmetik ürünü görüntülemiş ama son 30 günde sipariş vermemiş kadınlar"
-                        className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
-                    />
-                    {draft.errors.description && (
-                        <p className="text-sm whitespace-pre-line text-red-600">{draft.errors.description}</p>
-                    )}
-                    <div className="flex items-center gap-4 text-sm">
-                        <span className="text-stone-500">Kanallar</span>
-                        {(['sms', 'email'] as Channel[]).map((channel) => (
-                            <label key={channel} className="flex items-center gap-2">
-                                <input
-                                    type="checkbox"
-                                    checked={draft.data.channels.includes(channel)}
-                                    onChange={() => toggleChannel(channel)}
-                                    className="accent-stone-900"
-                                />
-                                {channelLabels[channel]}
-                            </label>
-                        ))}
-                    </div>
-                    {draft.errors.channels && <p className="text-sm text-red-600">{draft.errors.channels}</p>}
-                    <div>
-                        <button
-                            type="submit"
-                            disabled={draft.processing}
-                            className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 disabled:opacity-50"
-                        >
-                            {draft.processing ? 'Claude yazıyor…' : 'AI ile oluştur'}
-                        </button>
-                    </div>
-                </form>
+                    <form onSubmit={generate} className="flex flex-col gap-4">
+                        <Field id="lab-description" label="Tarif" error={draft.errors.description} required>
+                            <textarea
+                                value={draft.data.description}
+                                onChange={(e) => draft.setData('description', e.target.value)}
+                                rows={6}
+                                placeholder="Örn. İstanbul'da yaşayan, son 60 günde en az 3 kez kozmetik ürünü görüntülemiş ama son 30 günde sipariş vermemiş kadınlar"
+                                className={`${inputClass} leading-relaxed`}
+                            />
+                        </Field>
+                        <fieldset className="flex flex-col gap-1.5">
+                            <legend className="mb-1.5 text-sm font-medium">Kanallar</legend>
+                            <div className="flex items-center gap-5 text-sm">
+                                {(['sms', 'email'] as Channel[]).map((channel) => (
+                                    <label key={channel} className="flex items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={draft.data.channels.includes(channel)}
+                                            onChange={() => toggleChannel(channel)}
+                                            className="size-4"
+                                        />
+                                        {channelLabels[channel]}
+                                    </label>
+                                ))}
+                            </div>
+                            <FieldError message={draft.errors.channels} />
+                        </fieldset>
+                        <div>
+                            <Button type="submit" icon={Sparkles} loading={draft.processing}>
+                                {draft.processing ? 'Claude yazıyor…' : 'AI ile oluştur'}
+                            </Button>
+                        </div>
+                    </form>
+                </Card>
 
-                <form
-                    onSubmit={runPreview}
-                    className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6"
+                <Card
+                    title={
+                        <span className="flex items-center gap-2">
+                            <span className="flex size-6 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary-ink">
+                                2
+                            </span>
+                            Segment tanımı
+                        </span>
+                    }
                 >
-                    <h2 className="font-medium">Segment tanımı (JSON)</h2>
-                    <textarea
-                        value={definition.data.definition}
-                        onChange={(e) => definition.setData('definition', e.target.value)}
-                        rows={16}
-                        spellCheck={false}
-                        className="w-full rounded-md border border-stone-300 px-3 py-2 font-mono text-xs"
-                    />
-                    {definition.errors.definition && (
-                        <p className="text-sm whitespace-pre-line text-red-600">{definition.errors.definition}</p>
-                    )}
-                    <div>
-                        <button
-                            type="submit"
-                            disabled={definition.processing}
-                            className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 disabled:opacity-50"
-                        >
-                            {definition.processing ? 'Hesaplanıyor…' : 'Önizle'}
-                        </button>
-                    </div>
-                </form>
+                    <form onSubmit={runPreview} className="flex flex-col gap-4">
+                        <Field id="lab-definition" label="Tanım (JSON)" error={definition.errors.definition}>
+                            <textarea
+                                value={definition.data.definition}
+                                onChange={(e) => definition.setData('definition', e.target.value)}
+                                rows={16}
+                                spellCheck={false}
+                                className={monoInputClass}
+                            />
+                        </Field>
+                        <div>
+                            <Button type="submit" variant="secondary" icon={Eye} loading={definition.processing}>
+                                {definition.processing ? 'Hesaplanıyor…' : 'Önizle'}
+                            </Button>
+                        </div>
+                    </form>
+                </Card>
             </div>
 
             {preview && <SegmentPreview preview={preview} />}
@@ -153,30 +167,35 @@ export default function Lab({ catalog, example, model }: Props) {
 
 function CatalogReference({ catalog }: { catalog: Catalog }) {
     return (
-        <details className="rounded-lg border border-stone-200 bg-white p-6">
-            <summary className="cursor-pointer font-medium">Alan kataloğu</summary>
-            <div className="mt-4 grid gap-6 lg:grid-cols-2">
+        <Disclosure card icon={BookOpen} summary="Alan kataloğu">
+            <div className="grid gap-6 lg:grid-cols-2">
                 <div>
-                    <h3 className="text-sm font-medium text-stone-700">Müşteri alanları</h3>
-                    <ul className="mt-2 flex flex-col gap-2 text-sm">
+                    <h3 className="text-sm font-semibold">Müşteri alanları</h3>
+                    <ul className="mt-2 flex flex-col divide-y divide-line text-sm">
                         {catalog.fields.map((f) => (
-                            <li key={f.field}>
-                                <code className="text-xs">{f.field}</code> · {f.label}
-                                <span className="text-stone-500"> · {f.operators.join(', ')}</span>
+                            <li key={f.field} className="py-2">
+                                <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-xs">{f.field}</code>{' '}
+                                {f.label}
+                                <span className="text-ink-subtle"> · {f.operators.join(', ')}</span>
                                 {f.enum_values && (
-                                    <span className="block text-xs text-stone-500">{f.enum_values.join(', ')}</span>
+                                    <span className="mt-1 block text-xs text-ink-subtle">
+                                        {f.enum_values.join(', ')}
+                                    </span>
                                 )}
                             </li>
                         ))}
                     </ul>
                 </div>
                 <div>
-                    <h3 className="text-sm font-medium text-stone-700">Olaylar</h3>
-                    <ul className="mt-2 flex flex-col gap-2 text-sm">
+                    <h3 className="text-sm font-semibold">Olaylar</h3>
+                    <ul className="mt-2 flex flex-col divide-y divide-line text-sm">
                         {catalog.events.map((e) => (
-                            <li key={e.event_type}>
-                                <code className="text-xs">{e.event_type}</code> · {e.label}
-                                <span className="block text-xs text-stone-500">
+                            <li key={e.event_type} className="py-2">
+                                <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-xs">
+                                    {e.event_type}
+                                </code>{' '}
+                                {e.label}
+                                <span className="mt-1 block text-xs text-ink-subtle">
                                     Filtreler: {e.filters.map((f) => f.field).join(', ')}
                                 </span>
                             </li>
@@ -184,6 +203,6 @@ function CatalogReference({ catalog }: { catalog: Catalog }) {
                     </ul>
                 </div>
             </div>
-        </details>
+        </Disclosure>
     );
 }

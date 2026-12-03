@@ -1,7 +1,13 @@
 import { Link } from '@inertiajs/react';
+import { CalendarClock, ChevronRight, Megaphone, Plus } from 'lucide-react';
 
 import { channelLabels, type Channel } from '../../components/SegmentPreview';
-import { stageLabels, type Stage } from '../../components/campaign/types';
+import { StageBadge } from '../../components/campaign/StatusBadges';
+import type { Stage } from '../../components/campaign/types';
+import { formatDateTime } from '../../components/charts/format';
+import { buttonClass } from '../../components/ui/Button';
+import { cardClass } from '../../components/ui/Card';
+import EmptyState from '../../components/ui/EmptyState';
 import AppLayout from '../../layouts/AppLayout';
 
 interface Summary {
@@ -14,47 +20,51 @@ interface Summary {
 }
 
 export default function Index({ campaigns }: { campaigns: Summary[] }) {
-    return (
-        <AppLayout title="Kampanyalar">
-            <div>
-                <Link
-                    href="/campaigns/create"
-                    className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
-                >
-                    Yeni kampanya
-                </Link>
-            </div>
+    const newCampaign = (
+        <Link href="/campaigns/create" className={buttonClass('primary')}>
+            <Plus aria-hidden className="size-4" />
+            Yeni kampanya
+        </Link>
+    );
 
+    return (
+        <AppLayout title="Kampanyalar" actions={campaigns.length > 0 && newCampaign}>
             {campaigns.length === 0 ? (
-                <p className="text-sm text-stone-500">Henüz kampanya yok. Doğal dille bir brief yazarak başlayın.</p>
+                <EmptyState icon={Megaphone} title="Henüz kampanya yok" action={newCampaign}>
+                    Ne istediğinizi doğal dille yazın; Claude planı, hedef kitleyi ve içeriği hazırlasın.
+                </EmptyState>
             ) : (
-                <section className="divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white">
+                <ul className={`${cardClass} divide-y divide-line overflow-hidden`}>
                     {campaigns.map((c) => (
-                        <Link
-                            key={c.id}
-                            href={`/campaigns/${c.id}`}
-                            className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 hover:bg-stone-50"
-                        >
-                            <div>
-                                <p className="font-medium">{c.name}</p>
-                                <p className="text-xs text-stone-500">
-                                    {(c.channels ?? []).map((ch) => channelLabels[ch]).join(' + ') || 'Kanal henüz yok'}{' '}
-                                    · {new Date(c.created_at).toLocaleString('tr-TR')}
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-3 text-sm">
-                                {c.scheduled_at && (
-                                    <span className="text-stone-500">
-                                        {new Date(c.scheduled_at).toLocaleString('tr-TR', {
-                                            timeZone: 'Europe/Istanbul',
-                                        })}
-                                    </span>
-                                )}
-                                <span className="rounded bg-stone-100 px-2 py-0.5">{stageLabels[c.stage]}</span>
-                            </div>
-                        </Link>
+                        <li key={c.id}>
+                            <Link
+                                href={`/campaigns/${c.id}`}
+                                className="group flex items-center gap-4 px-5 py-4 transition-colors duration-150 hover:bg-canvas sm:px-6"
+                            >
+                                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                    <p className="truncate font-medium group-hover:text-primary-ink" title={c.name}>
+                                        {c.name}
+                                    </p>
+                                    <p className="text-xs text-ink-subtle">
+                                        {(c.channels ?? []).map((ch) => channelLabels[ch]).join(' + ') ||
+                                            'Kanal henüz yok'}{' '}
+                                        · {formatDateTime(c.created_at, 'short')}
+                                    </p>
+                                </div>
+                                <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
+                                    {c.scheduled_at && (
+                                        <span className="flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
+                                            <CalendarClock aria-hidden className="size-3.5" />
+                                            {formatDateTime(c.scheduled_at, 'short')}
+                                        </span>
+                                    )}
+                                    <StageBadge stage={c.stage} />
+                                </div>
+                                <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-subtle" />
+                            </Link>
+                        </li>
                     ))}
-                </section>
+                </ul>
             )}
         </AppLayout>
     );

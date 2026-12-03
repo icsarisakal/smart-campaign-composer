@@ -1,15 +1,13 @@
 import { router } from '@inertiajs/react';
+import { Check, Pencil, RefreshCw, Sparkles, ThumbsDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
+import Button from '../ui/Button';
+import Card from '../ui/Card';
+import ConfirmDialog from '../ui/ConfirmDialog';
+import { inputClass } from '../ui/Field';
+import { ApprovalBadge, StaleBadge } from './StatusBadges';
 import type { Approval, Part } from './types';
-
-const approvalStyles: Record<Approval, string> = {
-    pending: 'bg-stone-100 text-stone-700',
-    approved: 'bg-emerald-100 text-emerald-800',
-    rejected: 'bg-red-100 text-red-800',
-};
-
-const approvalLabels: Record<Approval, string> = { pending: 'Bekliyor', approved: 'Onaylandı', rejected: 'Reddedildi' };
 
 interface Props {
     campaignId: number;
@@ -19,12 +17,18 @@ interface Props {
     stale?: boolean;
     version?: number;
     editable: boolean;
+    editing?: boolean;
     onEdit?: () => void;
     children: ReactNode;
 }
 
+type Pending = 'approved' | 'rejected' | 'regenerate' | null;
+
+export const partAnchor = (part: Part) => `part-${part.replace('.', '-')}`;
+
 // PartCard frames one approvable part with its approval state and the actions every
-// part shares: approve, reject, and regenerate with feedback.
+// part shares: approve, reject, and regenerate with feedback. While one of them is on
+// its way, every action of the card waits.
 export default function PartCard({
     campaignId,
     part,
@@ -33,14 +37,29 @@ export default function PartCard({
     stale,
     version,
     editable,
+    editing,
     onEdit,
     children,
 }: Props) {
     const [feedback, setFeedback] = useState('');
     const [asking, setAsking] = useState(false);
+    const [confirmReject, setConfirmReject] = useState(false);
+    const [pending, setPending] = useState<Pending>(null);
+    const busy = pending !== null;
 
-    function decide(decision: Approval) {
-        router.post(`/campaigns/${campaignId}/approvals`, { part, decision }, { preserveScroll: true });
+    function decide(decision: Exclude<Approval, 'pending'>) {
+        router.post(
+            `/campaigns/${campaignId}/approvals`,
+            { part, decision },
+            {
+                preserveScroll: true,
+                onStart: () => setPending(decision),
+                onFinish: () => {
+                    setPending(null);
+                    setConfirmReject(false);
+                },
+            },
+        );
     }
 
     function regenerate() {
@@ -49,6 +68,8 @@ export default function PartCard({
             { part, feedback },
             {
                 preserveScroll: true,
+                onStart: () => setPending('regenerate'),
+                onFinish: () => setPending(null),
                 onSuccess: () => {
                     setFeedback('');
                     setAsking(false);
@@ -57,81 +78,108 @@ export default function PartCard({
         );
     }
 
+    const feedbackId = `${partAnchor(part)}-feedback`;
+
     return (
-        <section className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6">
-            <header className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <h2 className="font-medium">{title}</h2>
-                    {version !== undefined && <span className="text-xs text-stone-400">v{version}</span>}
-                    <span className={`rounded px-2 py-0.5 text-xs ${approvalStyles[approval]}`}>
-                        {approvalLabels[approval]}
-                    </span>
-                    {stale && (
-                        <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Eski plana göre</span>
-                    )}
-                </div>
-                {editable && (
-                    <div className="flex flex-wrap gap-2 text-sm">
+        <Card
+            id={partAnchor(part)}
+            title={title}
+            titleExtra={
+                <>
+                    {version !== undefined && <span className="text-xs text-ink-subtle tabular-nums">v{version}</span>}
+                    <ApprovalBadge approval={approval} />
+                    {stale && <StaleBadge />}
+                </>
+            }
+            actions={
+                editable && (
+                    <>
                         {onEdit && (
-                            <button
-                                type="button"
-                                onClick={onEdit}
-                                className="rounded-md border border-stone-300 px-3 py-1 hover:bg-stone-50"
-                            >
-                                Düzenle
-                            </button>
+                            <Button variant="ghost" size="sm" icon={Pencil} onClick={onEdit} disabled={busy}>
+                                {editing ? 'Düzenlemeyi kapat' : 'Düzenle'}
+                            </Button>
                         )}
-                        <button
-                            type="button"
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={RefreshCw}
                             onClick={() => setAsking(!asking)}
-                            className="rounded-md border border-stone-300 px-3 py-1 hover:bg-stone-50"
+                            aria-expanded={asking}
+                            aria-controls={feedbackId}
+                            disabled={busy}
                         >
                             Yeniden üret
-                        </button>
+                        </Button>
                         {approval !== 'rejected' && (
-                            <button
-                                type="button"
-                                onClick={() => decide('rejected')}
-                                className="rounded-md border border-stone-300 px-3 py-1 hover:bg-stone-50"
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={ThumbsDown}
+                                onClick={() => setConfirmReject(true)}
+                                disabled={busy}
                             >
                                 Reddet
-                            </button>
+                            </Button>
                         )}
                         {approval !== 'approved' && !stale && (
-                            <button
-                                type="button"
+                            <Button
+                                variant="success"
+                                size="sm"
+                                icon={Check}
                                 onClick={() => decide('approved')}
-                                className="rounded-md bg-emerald-700 px-3 py-1 text-white hover:bg-emerald-600"
+                                loading={pending === 'approved'}
+                                disabled={busy}
                             >
                                 Onayla
-                            </button>
+                            </Button>
                         )}
-                    </div>
-                )}
-            </header>
-
+                    </>
+                )
+            }
+        >
             {asking && (
-                <div className="flex flex-col gap-2 rounded-md bg-stone-50 p-3">
+                <div id={feedbackId} className="flex flex-col gap-2 rounded-md border border-ai/20 bg-ai-soft p-3">
+                    <label htmlFor={`${feedbackId}-text`} className="text-sm font-medium text-ai-ink">
+                        Claude&apos;a not
+                    </label>
                     <textarea
+                        id={`${feedbackId}-text`}
                         value={feedback}
                         onChange={(e) => setFeedback(e.target.value)}
                         rows={2}
-                        placeholder="Ne değişsin? (boş bırakırsanız Claude yeniden yazar)"
-                        className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
+                        placeholder="Ne değişsin? Boş bırakırsanız Claude yeniden yazar."
+                        className={inputClass}
                     />
-                    <div>
-                        <button
-                            type="button"
+                    <div className="flex gap-2">
+                        <Button
+                            size="sm"
+                            icon={Sparkles}
                             onClick={regenerate}
-                            className="rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white hover:bg-stone-700"
+                            loading={pending === 'regenerate'}
+                            disabled={busy}
                         >
                             Claude ile yeniden üret
-                        </button>
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setAsking(false)} disabled={busy}>
+                            Vazgeç
+                        </Button>
                     </div>
                 </div>
             )}
 
             {children}
-        </section>
+
+            <ConfirmDialog
+                open={confirmReject}
+                title={`${title} reddedilsin mi?`}
+                confirmLabel="Reddet"
+                loading={pending === 'rejected'}
+                onConfirm={() => decide('rejected')}
+                onCancel={() => setConfirmReject(false)}
+            >
+                Reddedilen parça onaylanana kadar kampanya planlanamaz. Sonra düzenleyebilir ya da Claude&apos;a yeniden
+                ürettirebilirsiniz.
+            </ConfirmDialog>
+        </Card>
     );
 }

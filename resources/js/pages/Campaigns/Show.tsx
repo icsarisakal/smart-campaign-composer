@@ -1,17 +1,20 @@
 import { router, useForm, usePoll } from '@inertiajs/react';
+import { CircleAlert, Cpu, FileText, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import ApprovalSteps, { type Step } from '../../components/campaign/ApprovalSteps';
 import { EmailCard, SmsCard } from '../../components/campaign/ContentCards';
 import DeliveryPanel from '../../components/campaign/DeliveryPanel';
 import InsightCard from '../../components/campaign/InsightCard';
+import { partAnchor } from '../../components/campaign/PartCard';
 import PlanCard from '../../components/campaign/PlanCard';
 import ResultsPanel from '../../components/campaign/ResultsPanel';
 import SchedulePanel from '../../components/campaign/SchedulePanel';
 import SegmentCard from '../../components/campaign/SegmentCard';
+import { StageBadge } from '../../components/campaign/StatusBadges';
 import Timeline, { type ActivityLine } from '../../components/campaign/Timeline';
 import {
     partLabels,
-    stageLabels,
     type Call,
     type Campaign,
     type ChannelDelivery,
@@ -22,6 +25,12 @@ import {
     type Results,
     type SegmentView,
 } from '../../components/campaign/types';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import Disclosure from '../../components/ui/Disclosure';
+import Field, { FormAlert, inputClass } from '../../components/ui/Field';
+import { SkeletonCard } from '../../components/ui/Skeleton';
+import Table, { td, tdNum, th, thNum } from '../../components/ui/Table';
 import AppLayout from '../../layouts/AppLayout';
 
 interface Props {
@@ -39,6 +48,11 @@ interface Props {
     polling: boolean;
 }
 
+const workingLabels: Partial<Record<Campaign['stage'], string>> = {
+    sending: 'Gönderiliyor…',
+    summarizing: 'Claude özetliyor…',
+};
+
 export default function Show({
     campaign,
     plan,
@@ -55,6 +69,7 @@ export default function Show({
 }: Props) {
     const { start, stop } = usePoll(2000, {}, { autoStart: false });
     const [nudged, setNudged] = useState(false);
+    const [retrying, setRetrying] = useState(false);
     const nudgeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     useEffect(() => {
@@ -72,39 +87,53 @@ export default function Show({
         nudgeTimer.current = setTimeout(() => setNudged(false), 8000);
     }
 
-    const editable = campaign.status === 'draft' && campaign.stage !== 'generating' && campaign.stage !== 'clarifying';
+    function retry() {
+        router.post(
+            `/campaigns/${campaign.id}/retry`,
+            {},
+            { preserveScroll: true, onStart: () => setRetrying(true), onFinish: () => setRetrying(false) },
+        );
+    }
+
+    const generating = campaign.stage === 'generating';
+    const editable = campaign.status === 'draft' && !generating && campaign.stage !== 'clarifying';
     const contentByPart = new Map(contents.map((c) => [c.part, c]));
+    const steps = approvalSteps(campaign, plan, segment, parts ?? [], contentByPart);
 
     return (
-        <AppLayout title={campaign.name}>
-            <div className="-mt-3 flex flex-wrap items-center gap-3 text-sm">
-                <span className="rounded bg-stone-900 px-2 py-0.5 text-white">{stageLabels[campaign.stage]}</span>
-                {polling && (
-                    <span className="animate-pulse text-stone-500">
-                        {campaign.stage === 'sending'
-                            ? 'Gönderiliyor…'
-                            : campaign.stage === 'summarizing'
-                              ? 'Claude özetliyor…'
-                              : 'Claude yazıyor…'}
-                    </span>
-                )}
-                <details>
-                    <summary className="cursor-pointer text-stone-500">Brief</summary>
-                    <p className="mt-2 max-w-3xl whitespace-pre-line text-stone-700">{campaign.brief}</p>
-                </details>
-            </div>
+        <AppLayout
+            title={campaign.name}
+            titleExtra={<StageBadge stage={campaign.stage} />}
+            description={
+                <p aria-live="polite" className="flex items-center gap-2">
+                    {polling && (
+                        <>
+                            <Sparkles aria-hidden className="size-4 text-ai motion-safe:animate-pulse" />
+                            <span className="text-ai-ink">{workingLabels[campaign.stage] ?? 'Claude yazıyor…'}</span>
+                        </>
+                    )}
+                </p>
+            }
+        >
+            <Disclosure summary="Brief" icon={FileText}>
+                <p className="max-w-prose rounded-md border border-line bg-surface p-4 leading-relaxed whitespace-pre-line text-ink">
+                    {campaign.brief}
+                </p>
+            </Disclosure>
 
             {campaign.last_error && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                    <p className="whitespace-pre-line">{campaign.last_error}</p>
+                <div
+                    role="alert"
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger-ink"
+                >
+                    <p className="flex items-start gap-2">
+                        <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                        <span className="whitespace-pre-line">{campaign.last_error}</span>
+                    </p>
                     {campaign.can_retry && (
-                        <button
-                            type="button"
-                            onClick={() => router.post(`/campaigns/${campaign.id}/retry`, {}, { preserveScroll: true })}
-                            className="rounded-md bg-red-700 px-3 py-1.5 text-white hover:bg-red-600"
-                        >
+                        <Button variant="danger" size="sm" icon={RotateCcw} loading={retrying} onClick={retry}>
                             Tekrar dene
-                        </button>
+                        </Button>
                     )}
                 </div>
             )}
@@ -124,22 +153,26 @@ export default function Show({
 
             {questions && <Clarify campaignId={campaign.id} questions={questions.questions} />}
 
-            {campaign.stage === 'generating' && (
-                <Progress plan={plan} segment={segment} parts={parts ?? []} contents={contentByPart} />
-            )}
+            {!delivery && !results && steps.length > 0 && <ApprovalSteps steps={steps} />}
 
-            {plan && (
+            {plan ? (
                 <PlanCard key={`plan-${campaign.plan_version}`} campaign={campaign} plan={plan} editable={editable} />
+            ) : (
+                generating && <SkeletonCard label="Plan" />
             )}
-            {segment && (
+            {segment ? (
                 <SegmentCard key={segment.definition} campaign={campaign} segment={segment} editable={editable} />
+            ) : (
+                generating && plan && <SkeletonCard label="Segment" />
             )}
 
             <div className="grid gap-6 xl:grid-cols-2">
                 {(parts ?? []).map((part) => {
                     const content = contentByPart.get(part);
                     if (!content) {
-                        return campaign.stage === 'generating' ? null : (
+                        return generating ? (
+                            <SkeletonCard key={part} label={partLabels[part]} />
+                        ) : (
                             <MissingContent key={part} campaignId={campaign.id} part={part} editable={editable} />
                         );
                     }
@@ -170,97 +203,119 @@ export default function Show({
     );
 }
 
+function approvalSteps(
+    campaign: Campaign,
+    plan: Plan | null,
+    segment: SegmentView | null,
+    parts: Part[],
+    contents: Map<Part, Content>,
+): Step[] {
+    if (!plan) {
+        return [];
+    }
+    const generating = campaign.stage === 'generating';
+
+    return [
+        { part: 'plan', approval: campaign.plan_approval },
+        {
+            part: 'segment',
+            approval: segment ? campaign.segment_approval : null,
+            stale: campaign.segment_stale,
+            generating,
+        },
+        ...parts.map((part) => {
+            const content = contents.get(part);
+            return { part, approval: content?.approval ?? null, stale: content?.stale, generating };
+        }),
+    ];
+}
+
 function Clarify({ campaignId, questions }: { campaignId: number; questions: Question[] }) {
     const form = useForm({ answers: questions.map((q) => ({ question_id: q.id, question: q.question, answer: '' })) });
+    const errors = form.errors as Record<string, string | undefined>;
 
     function submit(event: React.FormEvent) {
         event.preventDefault();
         form.post(`/campaigns/${campaignId}/answers`, { preserveScroll: true });
     }
 
-    return (
-        <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border border-amber-200 bg-amber-50 p-6">
-            <h2 className="font-medium">Claude&apos;un soruları</h2>
-            {questions.map((q, i) => (
-                <label key={q.id} className="grid gap-1 text-sm">
-                    <span className="font-medium">{q.question}</span>
-                    <span className="text-xs text-stone-600">{q.reason}</span>
-                    <textarea
-                        rows={2}
-                        value={form.data.answers[i].answer}
-                        onChange={(e) =>
-                            form.setData(
-                                'answers',
-                                form.data.answers.map((a, j) => (j === i ? { ...a, answer: e.target.value } : a)),
-                            )
-                        }
-                        className="w-full rounded-md border border-stone-300 bg-white px-3 py-2"
-                    />
-                </label>
-            ))}
-            {Object.values(form.errors).map((error) => (
-                <p key={error} className="text-sm text-red-600">
-                    {error}
-                </p>
-            ))}
-            <div>
-                <button
-                    type="submit"
-                    disabled={form.processing}
-                    className="rounded-md bg-stone-900 px-4 py-2 text-sm text-white hover:bg-stone-700"
-                >
-                    Cevapla
-                </button>
-            </div>
-        </form>
-    );
-}
-
-function Progress({
-    plan,
-    segment,
-    parts,
-    contents,
-}: {
-    plan: Plan | null;
-    segment: SegmentView | null;
-    parts: Part[];
-    contents: Map<Part, Content>;
-}) {
-    const steps = [
-        { label: 'Plan', done: plan !== null },
-        { label: 'Segment', done: segment !== null },
-        ...parts.map((part) => ({ label: partLabels[part], done: contents.has(part) })),
-    ];
+    const general = Object.entries(errors)
+        .filter(([key]) => !/^answers\.\d+\./.test(key))
+        .map(([, message]) => message);
 
     return (
-        <ol className="flex flex-wrap gap-3 text-sm">
-            {steps.map((step) => (
-                <li
-                    key={step.label}
-                    className={`rounded-full px-3 py-1 ${step.done ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-500'}`}
-                >
-                    {step.done ? '✓' : '…'} {step.label}
-                </li>
-            ))}
-        </ol>
+        <Card
+            tone="ai"
+            title={
+                <span className="flex items-center gap-2 text-ai-ink">
+                    <Sparkles aria-hidden className="size-4" />
+                    Claude&apos;un soruları
+                </span>
+            }
+            description="Planı yazmadan önce birkaç şeyi netleştirmek istiyor."
+        >
+            <form onSubmit={submit} className="flex flex-col gap-5">
+                <FormAlert messages={general} />
+                {questions.map((q, i) => (
+                    <Field
+                        key={q.id}
+                        id={`answer-${q.id}`}
+                        label={q.question}
+                        hint={q.reason}
+                        error={errors[`answers.${i}.answer`]}
+                        required
+                    >
+                        <textarea
+                            rows={2}
+                            value={form.data.answers[i].answer}
+                            onChange={(e) =>
+                                form.setData(
+                                    'answers',
+                                    form.data.answers.map((a, j) => (j === i ? { ...a, answer: e.target.value } : a)),
+                                )
+                            }
+                            className={inputClass}
+                        />
+                    </Field>
+                ))}
+                <div>
+                    <Button type="submit" loading={form.processing}>
+                        Cevapla
+                    </Button>
+                </div>
+            </form>
+        </Card>
     );
 }
 
 function MissingContent({ campaignId, part, editable }: { campaignId: number; part: Part; editable: boolean }) {
+    const [sending, setSending] = useState(false);
+
     return (
-        <section className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-stone-300 bg-white p-6 text-sm">
-            <span>{partLabels[part]} içeriği yok.</span>
+        <section
+            id={partAnchor(part)}
+            className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line-strong bg-surface p-6 text-sm"
+        >
+            <span className="text-ink-muted">{partLabels[part]} içeriği yok.</span>
             {editable && (
-                <button
-                    type="button"
+                <Button
+                    size="sm"
+                    icon={Sparkles}
+                    loading={sending}
                     onClick={() =>
-                        router.post(`/campaigns/${campaignId}/regenerations`, { part }, { preserveScroll: true })
+                        router.post(
+                            `/campaigns/${campaignId}/regenerations`,
+                            { part },
+                            {
+                                preserveScroll: true,
+                                onStart: () => setSending(true),
+                                onFinish: () => setSending(false),
+                            },
+                        )
                     }
-                    className="rounded-md bg-stone-900 px-3 py-1.5 text-white hover:bg-stone-700"
                 >
                     Claude ile üret
-                </button>
+                </Button>
             )}
         </section>
     );
@@ -273,36 +328,32 @@ function AiCalls({ calls }: { calls: Call[] }) {
     const total = calls.reduce((sum, call) => sum + Number(call.cost_usd), 0);
 
     return (
-        <details className="rounded-lg border border-stone-200 bg-white p-6">
-            <summary className="cursor-pointer font-medium">
-                AI çağrıları · {calls.length} çağrı · ${total.toFixed(4)}
-            </summary>
-            <table className="mt-4 w-full text-left text-sm">
-                <thead className="text-stone-500">
-                    <tr>
-                        <th className="py-1 font-normal">Prompt</th>
-                        <th className="py-1 font-normal">Model</th>
-                        <th className="py-1 font-normal">Deneme</th>
-                        <th className="py-1 font-normal">Durum</th>
-                        <th className="py-1 font-normal">USD</th>
-                        <th className="py-1 font-normal">Süre</th>
+        <Disclosure card icon={Cpu} summary="AI çağrıları" meta={`· ${calls.length} çağrı · $${total.toFixed(4)}`}>
+            <Table
+                head={
+                    <>
+                        <th className={th}>Prompt</th>
+                        <th className={th}>Model</th>
+                        <th className={thNum}>Deneme</th>
+                        <th className={th}>Durum</th>
+                        <th className={thNum}>USD</th>
+                        <th className={thNum}>Süre</th>
+                    </>
+                }
+            >
+                {calls.map((call) => (
+                    <tr key={call.id}>
+                        <td className={`${td} font-mono text-xs`}>{call.prompt_version}</td>
+                        <td className={td}>{call.model}</td>
+                        <td className={tdNum}>{call.attempt}</td>
+                        <td className={td}>{call.status}</td>
+                        <td className={tdNum}>{call.cost_usd}</td>
+                        <td className={tdNum}>
+                            {call.latency_ms === null ? '–' : `${(call.latency_ms / 1000).toFixed(1)} sn`}
+                        </td>
                     </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                    {calls.map((call) => (
-                        <tr key={call.id}>
-                            <td className="py-1">{call.prompt_version}</td>
-                            <td className="py-1">{call.model}</td>
-                            <td className="py-1">{call.attempt}</td>
-                            <td className="py-1">{call.status}</td>
-                            <td className="py-1 tabular-nums">{call.cost_usd}</td>
-                            <td className="py-1 tabular-nums">
-                                {call.latency_ms === null ? '–' : `${(call.latency_ms / 1000).toFixed(1)} sn`}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </details>
+                ))}
+            </Table>
+        </Disclosure>
     );
 }

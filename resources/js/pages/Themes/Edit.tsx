@@ -1,6 +1,12 @@
 import { Form, useForm } from '@inertiajs/react';
+import { Bot, Eye, History, RotateCcw, Save, Sparkles, User } from 'lucide-react';
 import { useState } from 'react';
 
+import { formatDateTime } from '../../components/charts/format';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import Field, { inputClass, monoInputClass } from '../../components/ui/Field';
 import AppLayout from '../../layouts/AppLayout';
 
 interface Revision {
@@ -21,6 +27,7 @@ interface Props {
 
 export default function Edit({ theme, html, css, preview, revisions, model }: Props) {
     const [draftPreview, setDraftPreview] = useState<string | null>(null);
+    const [previewing, setPreviewing] = useState(false);
     const editor = useForm({ name: theme.name, html, css });
     const chat = useForm({ request: '' });
 
@@ -33,6 +40,8 @@ export default function Edit({ theme, html, css, preview, revisions, model }: Pr
         editor.post(`/themes/${theme.id}/previews`, {
             preserveState: true,
             preserveScroll: true,
+            onStart: () => setPreviewing(true),
+            onFinish: () => setPreviewing(false),
             onFlash: (flash) => {
                 if (typeof flash.preview === 'string') setDraftPreview(flash.preview);
             },
@@ -51,147 +60,164 @@ export default function Edit({ theme, html, css, preview, revisions, model }: Pr
     }
 
     return (
-        <AppLayout title={theme.name}>
-            <div className="grid gap-6 lg:grid-cols-2">
+        <AppLayout title={theme.name} titleExtra={theme.is_default && <Badge tone="primary">Varsayılan</Badge>}>
+            <div className="grid gap-6 xl:grid-cols-2">
                 <div className="flex flex-col gap-6">
-                    <form
-                        onSubmit={ask}
-                        className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-white p-6"
+                    <Card
+                        tone="ai"
+                        title={
+                            <span className="flex items-center gap-2 text-ai-ink">
+                                <Sparkles aria-hidden className="size-4" />
+                                Claude ile düzenle
+                            </span>
+                        }
+                        description={`Ne değişsin, yazın; ${model} temayı günceller ve yeni bir sürüm kaydeder.`}
                     >
-                        <h2 className="font-medium">Claude ile düzenle</h2>
-                        <p className="text-sm text-stone-500">
-                            Ne değişsin, yazın; {model} temayı günceller ve yeni bir sürüm kaydeder.
-                        </p>
-                        <textarea
-                            value={chat.data.request}
-                            onChange={(e) => chat.setData('request', e.target.value)}
-                            rows={3}
-                            placeholder="Örn. butonları turuncu yap, başlığın altına ince bir çizgi ekle"
-                            className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
-                        />
-                        {chat.errors.request && (
-                            <p className="text-sm whitespace-pre-line text-red-600">{chat.errors.request}</p>
-                        )}
-                        <div>
-                            <button
-                                type="submit"
-                                disabled={chat.processing}
-                                className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
-                            >
-                                {chat.processing ? 'Claude düzenliyor…' : 'Uygula'}
-                            </button>
-                        </div>
-                    </form>
+                        <form onSubmit={ask} className="flex flex-col gap-3">
+                            <Field id="theme-request" label="İstek" error={chat.errors.request}>
+                                <textarea
+                                    value={chat.data.request}
+                                    onChange={(e) => chat.setData('request', e.target.value)}
+                                    rows={3}
+                                    placeholder="Örn. butonları turuncu yap, başlığın altına ince bir çizgi ekle"
+                                    className={inputClass}
+                                />
+                            </Field>
+                            <div>
+                                <Button type="submit" icon={Sparkles} loading={chat.processing}>
+                                    {chat.processing ? 'Claude düzenliyor…' : 'Uygula'}
+                                </Button>
+                            </div>
+                        </form>
+                    </Card>
 
-                    <form
-                        onSubmit={save}
-                        className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-white p-6"
-                    >
-                        <h2 className="font-medium">Elle düzenle</h2>
-                        <input
-                            value={editor.data.name}
-                            onChange={(e) => editor.setData('name', e.target.value)}
-                            className="rounded-md border border-stone-300 px-3 py-2 text-sm"
-                        />
-                        {editor.errors.name && <p className="text-sm text-red-600">{editor.errors.name}</p>}
-                        <label className="text-sm text-stone-500" htmlFor="html">
-                            HTML (Go şablonu)
-                        </label>
-                        <textarea
-                            id="html"
-                            value={editor.data.html}
-                            onChange={(e) => editor.setData('html', e.target.value)}
-                            rows={14}
-                            spellCheck={false}
-                            className="w-full rounded-md border border-stone-300 px-3 py-2 font-mono text-xs"
-                        />
-                        {editor.errors.html && (
-                            <p className="text-sm whitespace-pre-line text-red-600">{editor.errors.html}</p>
-                        )}
-                        <label className="text-sm text-stone-500" htmlFor="css">
-                            CSS
-                        </label>
-                        <textarea
-                            id="css"
-                            value={editor.data.css}
-                            onChange={(e) => editor.setData('css', e.target.value)}
-                            rows={10}
-                            spellCheck={false}
-                            className="w-full rounded-md border border-stone-300 px-3 py-2 font-mono text-xs"
-                        />
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                onClick={previewDraft}
-                                disabled={editor.processing}
-                                className="rounded-md border border-stone-300 px-4 py-2 text-sm hover:bg-stone-50"
-                            >
-                                Önizle
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={editor.processing}
-                                className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
-                            >
-                                Kaydet
-                            </button>
-                        </div>
-                    </form>
+                    <Card title="Elle düzenle">
+                        <form onSubmit={save} className="flex flex-col gap-4">
+                            <Field id="theme-name" label="Ad" error={editor.errors.name}>
+                                <input
+                                    value={editor.data.name}
+                                    onChange={(e) => editor.setData('name', e.target.value)}
+                                    className={inputClass}
+                                />
+                            </Field>
+                            <Field id="html" label="HTML (Go şablonu)" error={editor.errors.html}>
+                                <textarea
+                                    value={editor.data.html}
+                                    onChange={(e) => editor.setData('html', e.target.value)}
+                                    rows={14}
+                                    spellCheck={false}
+                                    className={monoInputClass}
+                                />
+                            </Field>
+                            <Field id="css" label="CSS" error={editor.errors.css}>
+                                <textarea
+                                    value={editor.data.css}
+                                    onChange={(e) => editor.setData('css', e.target.value)}
+                                    rows={10}
+                                    spellCheck={false}
+                                    className={monoInputClass}
+                                />
+                            </Field>
+                            <div className="flex gap-2">
+                                <Button
+                                    variant="secondary"
+                                    icon={Eye}
+                                    onClick={previewDraft}
+                                    loading={previewing}
+                                    disabled={editor.processing}
+                                >
+                                    Önizle
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    icon={Save}
+                                    loading={editor.processing && !previewing}
+                                    disabled={editor.processing}
+                                >
+                                    Kaydet
+                                </Button>
+                            </div>
+                        </form>
+                    </Card>
                 </div>
 
                 <div className="flex flex-col gap-6">
-                    <section className="rounded-lg border border-stone-200 bg-white p-4">
-                        <div className="mb-3 flex items-center justify-between">
-                            <h2 className="font-medium">Önizleme</h2>
-                            {draftPreview && <span className="text-xs text-amber-700">Kaydedilmemiş değişiklik</span>}
-                        </div>
+                    <Card
+                        title="Önizleme"
+                        titleExtra={
+                            draftPreview && (
+                                <Badge tone="warning" icon={Eye}>
+                                    Kaydedilmemiş değişiklik
+                                </Badge>
+                            )
+                        }
+                    >
                         <iframe
                             title="Tema önizlemesi"
                             sandbox=""
                             srcDoc={draftPreview ?? preview}
-                            className="h-[640px] w-full rounded border border-stone-100"
+                            className="h-[640px] w-full rounded-md border border-line bg-white"
                         />
-                    </section>
+                    </Card>
 
-                    <section className="rounded-lg border border-stone-200 bg-white p-6">
-                        <h2 className="font-medium">Sürüm geçmişi</h2>
-                        <ul className="mt-3 divide-y divide-stone-100 text-sm">
+                    <Card
+                        title={
+                            <span className="flex items-center gap-2">
+                                <History aria-hidden className="size-4 text-ink-subtle" />
+                                Sürüm geçmişi
+                            </span>
+                        }
+                    >
+                        <ul className="divide-y divide-line text-sm">
                             {revisions.map((revision, index) => (
-                                <li key={revision.id} className="flex items-start justify-between gap-4 py-3">
-                                    <div>
-                                        <p>
-                                            <span className="font-medium">#{revision.id}</span>{' '}
-                                            <span className="text-stone-500">
-                                                {revision.source === 'chat' ? 'Claude' : 'Elle'} ·{' '}
-                                                {new Date(revision.created_at).toLocaleString('tr-TR')}
+                                <li
+                                    key={revision.id}
+                                    className="flex items-start justify-between gap-4 py-3 first:pt-0"
+                                >
+                                    <div className="flex min-w-0 flex-col gap-1">
+                                        <p className="flex flex-wrap items-center gap-2">
+                                            <span className="font-medium tabular-nums">#{revision.id}</span>
+                                            {revision.source === 'chat' ? (
+                                                <Badge tone="ai" icon={Bot}>
+                                                    Claude
+                                                </Badge>
+                                            ) : (
+                                                <Badge tone="primary" icon={User}>
+                                                    Elle
+                                                </Badge>
+                                            )}
+                                            <span className="text-xs text-ink-subtle tabular-nums">
+                                                {formatDateTime(revision.created_at, 'short')}
                                             </span>
                                         </p>
                                         {revision.chat_prompt && (
-                                            <p className="text-stone-600">{revision.chat_prompt}</p>
+                                            <p className="text-ink-muted">{revision.chat_prompt}</p>
                                         )}
                                     </div>
                                     {index === 0 ? (
-                                        <span className="text-xs text-stone-400">Güncel</span>
+                                        <Badge tone="success">Güncel</Badge>
                                     ) : (
                                         <Form
                                             action={`/themes/${theme.id}/revisions/${revision.id}/restore`}
                                             method="post"
                                         >
                                             {({ processing }) => (
-                                                <button
+                                                <Button
                                                     type="submit"
-                                                    disabled={processing}
-                                                    className="rounded-md border border-stone-300 px-2 py-1 text-xs hover:bg-stone-50"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    icon={RotateCcw}
+                                                    loading={processing}
                                                 >
                                                     Geri yükle
-                                                </button>
+                                                </Button>
                                             )}
                                         </Form>
                                     )}
                                 </li>
                             ))}
                         </ul>
-                    </section>
+                    </Card>
                 </div>
             </div>
         </AppLayout>

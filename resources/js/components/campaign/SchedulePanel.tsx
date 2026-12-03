@@ -1,9 +1,16 @@
 import { router, useForm } from '@inertiajs/react';
+import { Ban, CalendarCheck, CircleCheck, TriangleAlert, Undo2 } from 'lucide-react';
+import { useState } from 'react';
 
+import { formatDateTime } from '../charts/format';
+import Button from '../ui/Button';
+import ConfirmDialog from '../ui/ConfirmDialog';
+import { FieldError, FormAlert, inputClass } from '../ui/Field';
 import type { Campaign } from './types';
 
 // SchedulePanel approves and schedules a draft, or reschedules, reverts and cancels a
-// scheduled campaign. Times are picked in Turkey time.
+// scheduled campaign. Times are picked in Turkey time. While there is something to
+// decide, it sticks to the bottom of wide screens so the decision is always in reach.
 export default function SchedulePanel({
     campaign,
     missing,
@@ -14,8 +21,12 @@ export default function SchedulePanel({
     onCommand: () => void;
 }) {
     const form = useForm({ when: 'now', scheduled_at: '' });
+    const [confirmCancel, setConfirmCancel] = useState(false);
+    const [busy, setBusy] = useState<'revert' | 'cancel' | null>(null);
     const scheduled = campaign.status === 'scheduled';
     const finished = campaign.status === 'cancelled' || campaign.status === 'sent';
+    const deciding = (scheduled && !campaign.sending_started) || campaign.stage === 'review';
+    const errors = form.errors as Record<string, string | undefined>;
 
     function submit(event: React.FormEvent) {
         event.preventDefault();
@@ -28,108 +39,180 @@ export default function SchedulePanel({
     }
 
     function revert() {
-        router.delete(`/campaigns/${campaign.id}/schedule`, { preserveScroll: true, onSuccess: onCommand });
+        router.delete(`/campaigns/${campaign.id}/schedule`, {
+            preserveScroll: true,
+            onStart: () => setBusy('revert'),
+            onFinish: () => setBusy(null),
+            onSuccess: onCommand,
+        });
     }
 
     function cancel() {
-        if (window.confirm('Kampanya iptal edilsin mi? Bu geri alınamaz.')) {
-            router.post(`/campaigns/${campaign.id}/cancellation`, {}, { preserveScroll: true });
-        }
+        router.post(
+            `/campaigns/${campaign.id}/cancellation`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setBusy('cancel'),
+                onFinish: () => {
+                    setBusy(null);
+                    setConfirmCancel(false);
+                },
+            },
+        );
     }
 
     if (finished) {
         return null;
     }
 
+    const title = campaign.sending_started ? 'Gönderiliyor' : scheduled ? 'Planlandı' : 'Onay ve planlama';
+    const blocked = !scheduled && missing.length > 0;
+
     return (
-        <section className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6">
-            <h2 className="font-medium">
-                {campaign.sending_started ? 'Gönderiliyor' : scheduled ? 'Planlandı' : 'Onay ve planlama'}
-            </h2>
+        <section
+            aria-labelledby="schedule-title"
+            className={`z-20 flex flex-col gap-4 rounded-lg border border-line bg-surface p-5 sm:p-6 ${
+                deciding ? 'shadow-lg lg:sticky lg:bottom-4' : 'shadow-xs'
+            }`}
+        >
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex min-w-0 flex-col gap-2">
+                    <h2 id="schedule-title" className="text-base font-semibold">
+                        {title}
+                    </h2>
 
-            {campaign.sending_started && (
-                <p className="text-sm">Gönderim başladı; kampanya artık yalnızca iptal edilebilir.</p>
-            )}
-
-            {scheduled && !campaign.sending_started && campaign.scheduled_at && (
-                <p className="text-sm">
-                    Gönderim zamanı:{' '}
-                    <strong>
-                        {new Date(campaign.scheduled_at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}
-                    </strong>
-                    . İçerik kilitli; değiştirmek için taslağa geri alın.
-                </p>
-            )}
-
-            {!scheduled && missing.length > 0 && (
-                <ul className="list-inside list-disc text-sm text-stone-600">
-                    {missing.map((m) => (
-                        <li key={m}>{m}</li>
-                    ))}
-                </ul>
-            )}
-
-            {((scheduled && !campaign.sending_started) || campaign.stage === 'review') && (
-                <form onSubmit={submit} className="flex flex-wrap items-end gap-3 text-sm">
-                    <label className="flex items-center gap-1">
-                        <input
-                            type="radio"
-                            name="when"
-                            checked={form.data.when === 'now'}
-                            onChange={() => form.setData('when', 'now')}
-                        />
-                        Hemen
-                    </label>
-                    <label className="flex items-center gap-1">
-                        <input
-                            type="radio"
-                            name="when"
-                            checked={form.data.when === 'later'}
-                            onChange={() => form.setData('when', 'later')}
-                        />
-                        Şu zamanda
-                    </label>
-                    {form.data.when === 'later' && (
-                        <input
-                            type="datetime-local"
-                            value={form.data.scheduled_at}
-                            onChange={(e) => form.setData('scheduled_at', e.target.value)}
-                            className="rounded-md border border-stone-300 px-2 py-1"
-                        />
+                    {campaign.sending_started && (
+                        <p className="text-sm text-ink-muted">
+                            Gönderim başladı; kampanya artık yalnızca iptal edilebilir.
+                        </p>
                     )}
-                    <button
-                        type="submit"
-                        disabled={form.processing || (!scheduled && missing.length > 0)}
-                        className="rounded-md bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-600 disabled:opacity-40"
-                    >
-                        {scheduled ? 'Zamanı değiştir' : 'Onayla ve planla'}
-                    </button>
-                </form>
-            )}
-            {Object.values(form.errors).map((error) => (
-                <p key={error} className="text-sm whitespace-pre-line text-red-600">
-                    {error}
-                </p>
-            ))}
 
-            <div className="flex gap-2 text-sm">
+                    {scheduled && !campaign.sending_started && campaign.scheduled_at && (
+                        <p className="flex items-start gap-2 text-sm text-ink-muted">
+                            <CalendarCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-info" />
+                            <span>
+                                Gönderim zamanı{' '}
+                                <strong className="font-semibold text-ink">
+                                    {formatDateTime(campaign.scheduled_at)}
+                                </strong>
+                                . İçerik kilitli; değiştirmek için taslağa geri alın.
+                            </span>
+                        </p>
+                    )}
+
+                    {!scheduled && campaign.stage === 'review' && missing.length === 0 && (
+                        <p className="flex items-center gap-2 text-sm text-success-ink">
+                            <CircleCheck aria-hidden className="size-4 shrink-0" />
+                            Bütün parçalar onaylandı. Kampanya planlanabilir.
+                        </p>
+                    )}
+
+                    {blocked && (
+                        <div className="flex items-start gap-2 text-sm text-warning-ink">
+                            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                            <div>
+                                <p className="font-medium">Planlamadan önce:</p>
+                                <ul className="mt-1 list-inside list-disc text-ink-muted">
+                                    {missing.map((m) => (
+                                        <li key={m}>{m}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {deciding && (
+                    <form onSubmit={submit} className="flex flex-col gap-3 lg:items-end">
+                        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                            <legend className="sr-only">Gönderim zamanı</legend>
+                            <label className="flex items-center gap-2">
+                                <input
+                                    type="radio"
+                                    name="when"
+                                    checked={form.data.when === 'now'}
+                                    onChange={() => form.setData('when', 'now')}
+                                    className="size-4"
+                                />
+                                Hemen
+                            </label>
+                            <label className="flex items-center gap-2">
+                                <input
+                                    type="radio"
+                                    name="when"
+                                    checked={form.data.when === 'later'}
+                                    onChange={() => form.setData('when', 'later')}
+                                    className="size-4"
+                                />
+                                Şu zamanda
+                            </label>
+                            {form.data.when === 'later' && (
+                                <input
+                                    type="datetime-local"
+                                    aria-label="Gönderim tarihi ve saati (Türkiye saati)"
+                                    aria-invalid={errors.scheduled_at ? true : undefined}
+                                    aria-describedby={errors.scheduled_at ? 'scheduled-at-error' : undefined}
+                                    value={form.data.scheduled_at}
+                                    onChange={(e) => form.setData('scheduled_at', e.target.value)}
+                                    className={`${inputClass} w-auto`}
+                                />
+                            )}
+                        </fieldset>
+                        <FieldError id="scheduled-at-error" message={errors.scheduled_at} />
+                        <Button
+                            type="submit"
+                            variant="success"
+                            icon={CalendarCheck}
+                            loading={form.processing}
+                            disabled={blocked}
+                            className="w-full sm:w-auto"
+                        >
+                            {scheduled ? 'Zamanı değiştir' : 'Onayla ve planla'}
+                        </Button>
+                    </form>
+                )}
+            </div>
+
+            <FormAlert messages={[errors.schedule, errors.when]} />
+
+            <div className="flex flex-wrap gap-2 border-t border-line pt-4">
                 {scheduled && !campaign.sending_started && (
-                    <button
-                        type="button"
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={Undo2}
                         onClick={revert}
-                        className="rounded-md border border-stone-300 px-3 py-1.5 hover:bg-stone-50"
+                        loading={busy === 'revert'}
+                        disabled={busy !== null}
                     >
                         Taslağa geri al
-                    </button>
+                    </Button>
                 )}
-                <button
-                    type="button"
-                    onClick={cancel}
-                    className="rounded-md border border-red-300 px-3 py-1.5 text-red-700 hover:bg-red-50"
+                <Button
+                    variant="danger-ghost"
+                    size="sm"
+                    icon={Ban}
+                    onClick={() => setConfirmCancel(true)}
+                    disabled={busy !== null}
                 >
-                    İptal et
-                </button>
+                    Kampanyayı iptal et
+                </Button>
             </div>
+
+            <ConfirmDialog
+                open={confirmCancel}
+                title="Kampanya iptal edilsin mi?"
+                confirmLabel="İptal et"
+                cancelLabel="Vazgeç"
+                loading={busy === 'cancel'}
+                onConfirm={cancel}
+                onCancel={() => setConfirmCancel(false)}
+            >
+                {campaign.sending_started
+                    ? 'Kuyrukta bekleyen mesajlar gönderilmez; gönderilmiş olanlar geri alınamaz.'
+                    : 'Kampanya iptal edilir ve bir daha planlanamaz. Bu geri alınamaz.'}
+            </ConfirmDialog>
         </section>
     );
 }
