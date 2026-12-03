@@ -1,0 +1,61 @@
+{
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["version", "channels", "match", "conditions", "events", "exclude"],
+    "properties": {
+        "version": { "type": "integer", "enum": [1] },
+        "channels": { "type": "array", "items": { "type": "string", "enum": ["sms", "email"] } },
+        "match": { "type": "string", "enum": ["all", "any"] },
+        "conditions": { "type": "array", "items": { "$ref": "#/$defs/condition" } },
+        "events": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["event_type", "did", "within_days", "min_count", "filters"],
+                "properties": {
+                    "event_type": {
+                        "type": "string",
+                        "enum": ["session_start", "product_view", "search", "add_to_cart", "wishlist_add", "purchase"]
+                    },
+                    "did": { "type": "boolean" },
+                    "within_days": { "type": "integer" },
+                    "min_count": { "type": "integer" },
+                    "filters": { "type": "array", "items": { "$ref": "#/$defs/condition" } }
+                }
+            }
+        },
+        "exclude": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["no_consent", "freq_cap_days"],
+            "properties": {
+                "no_consent": { "type": "boolean" },
+                "freq_cap_days": { "type": "integer" }
+            }
+        }
+    },
+    "$defs": {
+        "condition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "operator", "value"],
+            "properties": {
+                "field": { "type": "string" },
+                "operator": {
+                    "type": "string",
+                    "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "between", "in", "not_in", "is"]
+                },
+                "value": {
+                    "anyOf": [
+                        { "type": "number" },
+                        { "type": "string" },
+                        { "type": "boolean" },
+                        { "type": "array", "items": { "type": "string" } },
+                        { "type": "array", "items": { "type": "number" } }
+                    ]
+                }
+            }
+        }
+    }
+}
