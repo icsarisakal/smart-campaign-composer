@@ -19,7 +19,7 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
 | Veritabanı | PostgreSQL | |
 | Kuyruk | Laravel Go `database` sürücüsü | Redis yok. |
 | Kampanya akışı | Laravel Go Workflows | Bölüm 7. |
-| AI | Claude API | `llm` paketinde bir arayüzün arkasında; testte fake. |
+| AI | Claude API (resmi Go SDK, `anthropic-sdk-go/v2`) | `llm` paketinde bir arayüzün arkasında; testte fake. Model panelden seçilir. |
 | SMS / e-posta | Kendi provider arayüzümüz + mock | Framework'ün `sms` paketi sadece Telnyx'i destekliyor, `mail` paketinde SMTP yok. |
 | Audit / activity log | PostgreSQL | Bölüm 8. |
 | Observability | Grafana, Loki, Tempo, Prometheus, Alloy | Sentry yok. |
@@ -28,7 +28,12 @@ Pazarlamacı kampanya isteğini doğal dille yazar. Sistem Claude API ile bunu y
 ## 3. Modüller
 
 1. **Kampanya Brief:** Doğal dil girişi. Eksik bilgi varsa netleştirme sorusu sorulur.
-2. **AI Orkestrasyon:** Claude ile tool use. Çıktı şemalı JSON'dur; doğrulanır, hata olursa en fazla 2 düzeltme denemesi yapılır. Prompt'lar versiyonludur; token ve maliyet loglanır.
+2. **AI Orkestrasyon:** Claude'dan yapılandırılmış çıktı (`output_config.format`, JSON Schema) istenir; şema API tarafında garanti edilir. Go tarafında iş kuralları doğrulanır, ihlal varsa Claude'a liste halinde geri gönderilir; en fazla 2 düzeltme (toplam 3 çağrı). Prompt'lar ve şemalar versiyonludur (`plan@v1`); her çağrı token, cache, maliyet ve süreyle `ai_generations`'a yazılır.
+   - Tool use yerine yapılandırılmış çıktı: Opus 5.5 ve Sonnet 5.5 zorunlu araç seçimini (`tool_choice: any/tool`) reddediyor; amaç zaten şemalı JSON almak.
+   - **Model seçimi panelde** (`/settings/ai`, `settings` tablosu): Opus 5.5 (varsayılan), Sonnet 5.5, Haiku 5.5. Her üretim ayarı o an okur; değişiklik bir sonraki çağrıda geçerlidir.
+   - **Yedek model** (varsayılan Sonnet 5.5, kapatılabilir): ret (`refusal`), 429 ya da SDK'nın 2 tekrarına rağmen süren kesinti (5xx/529/bağlantı) olursa istek bir kez yedek modelle denenir; o üretimin kalan denemeleri de yedekle sürer. API'nin sunucu taraflı `fallbacks` özelliği kullanılmadı: Opus 5.5 için izinli hedefler yalnızca `claude-opus-5` / `claude-opus-4-8`, Sonnet 5.5 için `claude-sonnet-5`, Haiku 5.5 için hiç yok (`/v1/models` → `allowed_fallback_models`). Bu yüzden yedek, `llm.Generate` içinde istemci taraflıdır.
+   - Sistem prompt'u `cache_control` ile cache'lenir; tarih ve brief gibi değişken içerik kullanıcı mesajında durur.
+   - Düşünme (adaptive) her üç modelde varsayılan açık; derinlik adım başına `effort` ile verilir (plan: `medium`).
 3. **Müşteri / Kitle Verisi:** Profil, davranış olayları, SMS/e-posta izni (İYS). Seed verisi sahtedir.
 4. **Segment Motoru:** AI SQL yazmaz, JSON DSL üretir. DSL izinli alan kataloğuna göre doğrulanır, sonra parametreli SQL'e çevrilir. Çıktısı önizlemedir: kitle büyüklüğü ve örnek kişiler.
 5. **İçerik Üretimi:**
@@ -83,7 +88,8 @@ Oklar yabancı anahtarı gösterir: çocuk tablo → bağlı olduğu tablo (N:1)
 - `customers.email` ve `customers.phone` boş olabilir; "izinli ama adresi yok" durumu gerçekçidir. Erişilebilirlik = izin + adres.
 - `campaigns.channels` jsonb dizidir (`["sms","email"]`). `segment_id` ve `brand_theme_id` taslakta boş olabilir. `workflow_run_id` unique'tir.
 - `campaign_contents`: (`campaign_id`, `channel`, `variant`) unique. `brand_themes`: tek bir `is_default` satırına partial unique index izin verir.
-- `ai_generations`'a iki alan eklendi: `attempt` (1 = ilk çağrı, sonrası düzeltme denemeleri) ve `latency_ms`. `status`: succeeded | invalid | failed.
+- `ai_generations`'a eklenen alanlar: `attempt` (1 = ilk çağrı, sonrası düzeltme denemeleri), `cache_read_tokens`, `cache_write_tokens` ve `latency_ms`. `status`: succeeded | invalid | failed. Yedek modele geçilen denemede iki satır olur: ana modelin `failed` satırı ve yedeğin satırı, aynı `attempt` ile. `request` alanına sistem prompt'u değil konuşma metni ve parametreler yazılır.
+- `settings`: panelden değişen uygulama ayarları (`key` + jsonb `value`). İlk anahtar `llm` (`model`, `fallback`).
 - `customer_metrics` her müşteri için bir satırdır. `actions.RefreshCustomerMetrics` tek bir `INSERT … SELECT … ON CONFLICT` ile `purchase` olaylarındaki `properties.amount`'tan hesaplar. `jobs.RefreshCustomerMetrics` her gün 03:00 UTC'de çalışır, seeder sonunda da çağrılır.
 - **`v_customer_segment`:** customers + customer_metrics + customer_consents. Hesaplanan kolonlar: `age`, `days_since_last_order`, `sms_opt_in` / `email_opt_in` (izin satırı yoksa false) ve frekans sınırı için `messages`'tan `last_sms_at` / `last_email_at`. Olay koşulları view'dan değil `customer_events`'ten sorgulanır.
 - **`campaign_stats`:** Mesaj durumlarından `total_messages`, `queued`, `sent` (sent + delivered), `failed`; `message_events`'ten tekil mesaj sayısıyla `delivered`, `opened`, `clicked`, `converted`, `unsubscribed`.
@@ -167,7 +173,7 @@ Her kampanya bir workflow run'ıdır. UI'daki durumu `campaigns.status` tutar.
 
 **Kurallar**
 - Workflow kodu her seferinde baştan yeniden oynatılır (replay). Bu yüzden tüm I/O step içinde yapılır, dallanma yalnızca step sonuçlarına ve inbox değerlerine göre olur, step adları benzersizdir.
-- Step'ler varsayılan olarak 3 kez denenir; Claude'un 429/503 yanıtlarında `RetryAfter` kullanılır.
+- Step'ler varsayılan olarak 3 kez denenir; Claude'un 429/503 yanıtlarında `RetryAfter` kullanılır. Bekleme süresini `llm.RetryAfter(err)` verir (SDK'nın kendi 2 tekrarı ve yedek model denendikten sonra).
 - Workflow kalıcı olarak başarısız olursa kampanya Taslak'ta kalır ve `last_error` doldurulur. UI'daki "tekrar dene" `workflow:retry` çalıştırır.
 
 ## 8. Log ve observability
