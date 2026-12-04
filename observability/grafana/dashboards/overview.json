@@ -1,0 +1,1188 @@
+{
+    "uid": "scc-overview",
+    "title": "Genel bakış",
+    "description": "Smart Campaign Composer'ın ana sayfası: kampanyalar, Claude, sistemin sağlığı, giriş güvenliği ve hata logları tek ekranda.",
+    "tags": ["smart-campaign-composer"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "editable": false,
+    "refresh": "10s",
+    "time": {
+        "from": "now-6h",
+        "to": "now"
+    },
+    "links": [
+        {
+            "title": "Diğer dashboard'lar",
+            "type": "dashboards",
+            "tags": ["smart-campaign-composer"],
+            "asDropdown": true,
+            "includeVars": false,
+            "keepTime": true
+        },
+        {
+            "title": "Uygulama",
+            "type": "link",
+            "url": "http://127.0.0.1:8000",
+            "targetBlank": true,
+            "icon": "external link"
+        },
+        {
+            "title": "Denetim kaydı",
+            "type": "link",
+            "url": "http://127.0.0.1:8000/audit",
+            "targetBlank": true,
+            "icon": "doc"
+        },
+        {
+            "title": "Mailpit",
+            "type": "link",
+            "url": "http://127.0.0.1:8025",
+            "targetBlank": true,
+            "icon": "external link"
+        }
+    ],
+    "panels": [
+        {
+            "type": "row",
+            "title": "Kampanyalar",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 24,
+                "h": 1
+            },
+            "id": 1
+        },
+        {
+            "type": "stat",
+            "title": "Onay bekleyen",
+            "description": "Plan, segment ya da içeriği onay bekleyen taslak kampanyalar.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 1,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "sum(scc_campaigns{stage=\"review\"})",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 2
+        },
+        {
+            "type": "stat",
+            "title": "Planlı / gönderiliyor",
+            "description": "Planlanmış ya da şu an gönderilen kampanyalar.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 6,
+                "y": 1,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "sum(scc_campaigns{stage=~\"scheduled|ready_to_send|sending\"})",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 3
+        },
+        {
+            "type": "stat",
+            "title": "Gönderilen mesaj",
+            "description": "Seçili zaman aralığında sağlayıcıya ulaşan mesajlar.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 1,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "clamp_min(sum(scc_messages_total{result=\"sent\"}) - (sum(scc_messages_total{result=\"sent\"} offset $__range) or vector(0)), 0)",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 4
+        },
+        {
+            "type": "stat",
+            "title": "İletim oranı",
+            "description": "Seçili zaman aralığında sağlayıcının iletildi bildirdiği mesajların gönderilenlere oranı. Olaylar webhook'la birkaç saniye geriden gelir.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 18,
+                "y": 1,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "noValue": "0",
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "clamp_min(sum(scc_webhook_events_total{event=\"delivered\", outcome=\"recorded\"}) - (sum(scc_webhook_events_total{event=\"delivered\", outcome=\"recorded\"} offset $__range) or vector(0)), 0) / clamp_min(sum(scc_messages_total{result=\"sent\"}) - (sum(scc_messages_total{result=\"sent\"} offset $__range) or vector(0)), 0)",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 5
+        },
+        {
+            "type": "row",
+            "title": "Claude",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 5,
+                "w": 24,
+                "h": 1
+            },
+            "id": 6
+        },
+        {
+            "type": "stat",
+            "title": "Claude çağrısı",
+            "description": "Seçili zaman aralığında. Anahtar yokken mock Claude'un çağrıları da sayılır (model=mock).",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 6,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "clamp_min(sum(scc_llm_requests_total) - (sum(scc_llm_requests_total offset $__range) or vector(0)), 0)",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 7
+        },
+        {
+            "type": "stat",
+            "title": "Hatalı Claude çıktısı",
+            "description": "Seçili zaman aralığında kurala uymayan ya da başarısız çağrılar. Şemaya ya da iş kurallarına uymayan çıktı düzeltme için Claude'a geri gönderilir; her deneme sayılır.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 6,
+                "y": 6,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 1
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "value",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "clamp_min(sum(scc_llm_requests_total{status!=\"succeeded\"}) - (sum(scc_llm_requests_total{status!=\"succeeded\"} offset $__range) or vector(0)), 0)",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 8
+        },
+        {
+            "type": "stat",
+            "title": "Claude maliyeti",
+            "description": "Seçili zaman aralığında; mock çağrılar ücretsizdir.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 6,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "currencyUSD",
+                    "noValue": "0",
+                    "decimals": 4
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "clamp_min(sum(scc_llm_cost_usd_total) - (sum(scc_llm_cost_usd_total offset $__range) or vector(0)), 0)",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 9
+        },
+        {
+            "type": "stat",
+            "title": "Claude süresi (p95)",
+            "description": "Seçili zaman aralığındaki çağrıların %95'i bu sürede bitti.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 18,
+                "y": 6,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "noValue": "0",
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le) (rate(scc_llm_request_seconds_bucket[$__range])))",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 10
+        },
+        {
+            "type": "row",
+            "title": "Sağlık",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 10,
+                "w": 24,
+                "h": 1
+            },
+            "id": 11
+        },
+        {
+            "type": "stat",
+            "title": "Bekleyen iş",
+            "description": "Kuyrukta çalışmayı bekleyen işler; mock sağlayıcının gecikmeli olayları dahil.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 11,
+                "w": 4,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "sum(scc_queue_jobs{state=\"pending\"})",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 12
+        },
+        {
+            "type": "stat",
+            "title": "Başarısız iş",
+            "description": "failed_jobs tablosundaki işler. Sıfırdan büyükse worker loglarına bakın.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 4,
+                "y": 11,
+                "w": 4,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "red",
+                                "value": 1
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "value",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "max(scc_failed_jobs)",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 13
+        },
+        {
+            "type": "stat",
+            "title": "HTTP p95",
+            "description": "Son 5 dakika; Tempo'nun span metriklerinden, bütün sayfalar ve API uçları.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 8,
+                "y": 11,
+                "w": 4,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "noValue": "0",
+                    "decimals": 2
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le) (rate(traces_spanmetrics_latency_bucket{service=\"app\", span_kind=\"SPAN_KIND_SERVER\"}[5m])))",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 14
+        },
+        {
+            "type": "stat",
+            "title": "HTTP hata oranı",
+            "description": "Son 5 dakikada hatayla biten HTTP isteklerinin oranı.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 11,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "noValue": "0",
+                    "decimals": 2,
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 0.01
+                            },
+                            {
+                                "color": "red",
+                                "value": 0.05
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "value",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "sum(rate(traces_spanmetrics_calls_total{service=\"app\", span_kind=\"SPAN_KIND_SERVER\", status_code=\"STATUS_CODE_ERROR\"}[5m])) / sum(rate(traces_spanmetrics_calls_total{service=\"app\", span_kind=\"SPAN_KIND_SERVER\"}[5m]))",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 15
+        },
+        {
+            "type": "stat",
+            "title": "Tarayıcı hatası",
+            "description": "Seçili zaman aralığında tarayıcının bildirdiği JavaScript hataları.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 18,
+                "y": 11,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 1
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "value",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "expr": "clamp_min(sum(scc_client_errors_total) - (sum(scc_client_errors_total offset $__range) or vector(0)), 0)",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ],
+            "id": 16
+        },
+        {
+            "type": "timeseries",
+            "title": "Gönderim (mesaj/sn)",
+            "description": "",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 15,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "custom": {
+                        "lineWidth": 2,
+                        "fillOpacity": 25,
+                        "showPoints": "never"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "list",
+                    "placement": "bottom"
+                },
+                "tooltip": {
+                    "mode": "multi"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "refId": "A",
+                    "expr": "sum by (channel) (rate(scc_messages_total{result=\"sent\"}[1m]))",
+                    "legendFormat": "{{channel}}"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "refId": "B",
+                    "expr": "sum(rate(scc_webhook_events_total{event=\"delivered\", outcome=\"recorded\"}[1m]))",
+                    "legendFormat": "iletildi"
+                }
+            ],
+            "id": 17
+        },
+        {
+            "type": "timeseries",
+            "title": "Claude çağrıları (dakikada)",
+            "description": "",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 15,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "custom": {
+                        "lineWidth": 2,
+                        "fillOpacity": 25,
+                        "showPoints": "never",
+                        "stacking": {
+                            "mode": "normal",
+                            "group": "A"
+                        }
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "list",
+                    "placement": "bottom"
+                },
+                "tooltip": {
+                    "mode": "multi"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "prometheus"
+                    },
+                    "refId": "A",
+                    "expr": "sum by (step, status) (rate(scc_llm_requests_total[5m])) * 60 > 0",
+                    "legendFormat": "{{step}} {{status}}"
+                }
+            ],
+            "id": 18
+        },
+        {
+            "type": "row",
+            "title": "Güvenlik",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 23,
+                "w": 24,
+                "h": 1
+            },
+            "id": 19
+        },
+        {
+            "type": "stat",
+            "title": "Başarılı giriş",
+            "description": "Seçili zaman aralığında şifreyle (ve açıksa 2FA ile) tamamlanan girişler.",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 24,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0"
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "none",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "expr": "sum(count_over_time({service=\"app\"} |= \"Signed in.\" [$__range]))",
+                    "refId": "A",
+                    "queryType": "instant"
+                }
+            ],
+            "id": 20
+        },
+        {
+            "type": "stat",
+            "title": "Başarısız giriş",
+            "description": "Yanlış şifre, pasif kullanıcı ya da süresi dolmuş geçici şifre. Aynı e-posta ve IP dakikada 5 denemeden sonra bekletilir.",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "x": 6,
+                "y": 24,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 5
+                            },
+                            {
+                                "color": "red",
+                                "value": 25
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "value",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "expr": "sum(count_over_time({service=\"app\"} |= \"Sign-in failed.\" [$__range]))",
+                    "refId": "A",
+                    "queryType": "instant"
+                }
+            ],
+            "id": 21
+        },
+        {
+            "type": "stat",
+            "title": "Başarısız 2FA kodu",
+            "description": "Yanlış, süresi geçmiş ya da daha önce kullanılmış kod.",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 24,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 3
+                            },
+                            {
+                                "color": "red",
+                                "value": 10
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "value",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "expr": "sum(count_over_time({service=\"app\"} |= \"Two-factor challenge failed.\" [$__range]))",
+                    "refId": "A",
+                    "queryType": "instant"
+                }
+            ],
+            "id": 22
+        },
+        {
+            "type": "stat",
+            "title": "Kurtarma koduyla giriş",
+            "description": "Kullanıcı doğrulama uygulamasına erişemiyor olabilir.",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "x": 18,
+                "y": 24,
+                "w": 6,
+                "h": 4
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "noValue": "0",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 1
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": ["lastNotNull"]
+                },
+                "colorMode": "value",
+                "graphMode": "none"
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "expr": "sum(count_over_time({service=\"app\"} |= \"Signed in with a recovery code.\" [$__range]))",
+                    "refId": "A",
+                    "queryType": "instant"
+                }
+            ],
+            "id": 23
+        },
+        {
+            "type": "timeseries",
+            "title": "Giriş denemeleri (dakikada)",
+            "description": "",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 28,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "custom": {
+                        "lineWidth": 2,
+                        "fillOpacity": 25,
+                        "showPoints": "never"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "list",
+                    "placement": "bottom"
+                },
+                "tooltip": {
+                    "mode": "multi"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "refId": "A",
+                    "expr": "sum(count_over_time({service=\"app\"} |= \"Signed in.\" [1m]))",
+                    "legendFormat": "giriş"
+                },
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "refId": "B",
+                    "expr": "sum(count_over_time({service=\"app\"} |= \"Sign-in failed.\" [1m]))",
+                    "legendFormat": "başarısız giriş"
+                },
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "refId": "C",
+                    "expr": "sum(count_over_time({service=\"app\"} |= \"Two-factor challenge failed.\" [1m]))",
+                    "legendFormat": "başarısız 2FA"
+                }
+            ],
+            "id": 24
+        },
+        {
+            "type": "logs",
+            "title": "Güvenlik olayları",
+            "description": "Kullanıcı ID'siyle; şifre ve kod hiçbir zaman loglanmaz. Kullanıcı ve yetki değişiklikleri uygulamadaki Denetim sayfasında.",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 28,
+                "w": 12,
+                "h": 8
+            },
+            "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "sortOrder": "Descending",
+                "enableLogDetails": true
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "expr": "{service=\"app\"} |~ \"Signed in|Sign-in failed|Two-factor challenge failed|recovery code|Temporary password e-mail failed\" | json",
+                    "refId": "A"
+                }
+            ],
+            "id": 25
+        },
+        {
+            "type": "row",
+            "title": "Loglar",
+            "collapsed": false,
+            "panels": [],
+            "gridPos": {
+                "x": 0,
+                "y": 36,
+                "w": 24,
+                "h": 1
+            },
+            "id": 26
+        },
+        {
+            "type": "logs",
+            "title": "Hata logları",
+            "description": "",
+            "datasource": {
+                "type": "loki",
+                "uid": "loki"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 37,
+                "w": 24,
+                "h": 9
+            },
+            "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "sortOrder": "Descending",
+                "enableLogDetails": true
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "loki",
+                        "uid": "loki"
+                    },
+                    "expr": "{service=~\"app|worker|scheduler\", level=\"error\"}",
+                    "refId": "A"
+                }
+            ],
+            "id": 27
+        }
+    ]
+}

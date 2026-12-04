@@ -59,6 +59,7 @@ Sonra:
 1. http://127.0.0.1:8000 adresini açın. Henüz kullanıcı olmadığı için **ilk kurulum** sayfası gelir. Burada oluşturduğunuz hesap **yönetici** olur.
 2. Yeni kampanya → brief yazın → parçaları onaylayın → "Onayla ve planla". Gönderim, olaylar ve sonuçlar canlı olarak gelir.
 3. Kullanıcılar → kullanıcı ekleyin. Geçici şifre e-postası **Mailpit**'e düşer: http://127.0.0.1:8025. O kullanıcıyla girince önce şifresini değiştirmesi istenir.
+4. http://127.0.0.1:3000 adresinde Grafana **Genel bakış** dashboard'uyla açılır: kampanyalar, Claude, sistemin sağlığı ve giriş güvenliği tek ekranda.
 
 Anahtar yokken her sayfanın üstünde **"Mock Claude modu"** yazar. Plan, segment ve içerik bu durumda brief'ten kurallarla üretilir ([ADR-0013](docs/adr/0013-runs-without-env-and-api-key.md)). Gerçek Claude için anahtarı ekleyip servisleri yeniden oluşturun:
 
@@ -180,7 +181,7 @@ Kullanıcı yönetimi yalnızca yöneticinindir.
 | Uygulama | http://127.0.0.1:8000 |
 | Mailpit (e-postalar) | http://127.0.0.1:8025 |
 | Vite (geliştirme) | http://127.0.0.1:5173 |
-| Grafana | http://127.0.0.1:3000 |
+| Grafana (ana sayfa: Genel bakış) | http://127.0.0.1:3000 |
 | Prometheus | http://127.0.0.1:9090 |
 | Loki / Tempo / Alloy | http://127.0.0.1:3100 · :3200 · :12345 |
 | PostgreSQL | 127.0.0.1:5432 |
@@ -279,10 +280,11 @@ Session kayıtlarında da canlı çağrı izni ve sonuçları geçer (`ai-sessio
 
 ## Gözlemlenebilirlik
 
-Grafana'da **Smart Campaign Composer** klasöründe dört dashboard var:
+Grafana (http://127.0.0.1:3000) kurulu gelir. Datasource'lar ve dashboard'lar provisioning ile yüklenir, giriş istemez. Ana sayfa **Genel bakış** dashboard'udur; diğerleri **Smart Campaign Composer** klasöründe ve Genel bakış'ın üstündeki "Diğer dashboard'lar" menüsündedir:
 
 | Dashboard | İçerik |
 |---|---|
+| **Genel bakış** (ana sayfa) | Tek ekranda: onay bekleyen ve gönderilen kampanyalar, gönderilen mesaj ve iletim oranı; Claude çağrısı, hatalı çıktı, maliyet ve süre; bekleyen ve başarısız işler, HTTP p95 ve hata oranı, tarayıcı hataları; gönderim ve Claude grafikleri; güvenlik (başarılı ve başarısız giriş, başarısız 2FA kodu, kurtarma koduyla giriş, olay logları); hata logları. Uygulamaya, Denetim sayfasına ve Mailpit'e linkler. |
 | Gönderim | Kanal başına gönderim hızı ve sonuçları, sağlayıcı ve chunk süreleri, hız sınırı, kuyruk derinliği, webhook olayları, chunk özet logları |
 | Claude | Adım ve duruma göre çağrılar, süre, token, maliyet, çağrı logları |
 | Uygulama | HTTP trafiği ve süresi (Tempo span metrikleri), aşamaya göre kampanyalar, hata logları, tarayıcı hataları |

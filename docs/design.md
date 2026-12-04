@@ -285,7 +285,7 @@ Mesaj başına info logu yazılmaz (stres testinde de); mesaj başına olaylar `
 - **Observability akışı:**
   - Loglar: Alloy Docker soketinden yalnızca `smart-campaign-composer` compose projesinin konteynerlerini okur. JSON satırlarda `level` ve `service` label olur; `trace_id`, `span_id`, `campaign_id` structured metadata olarak tutulur (label kardinalitesi düşük kalır).
   - Trace'ler: uygulama OTLP/HTTP ile Alloy'a (4318), Alloy Tempo'ya gönderir. Tempo span metriklerini Prometheus'a remote write eder.
-  - Grafana anonim Admin'dir (tek kullanıcı, yalnız `127.0.0.1`). Datasource'lar birbirine bağlıdır: Loki `trace_id` → Tempo, Tempo → Loki logları ve Prometheus metrikleri.
+  - Grafana anonim Admin'dir (tek kullanıcı, yalnız `127.0.0.1`). Ana sayfası `overview.json` ("Genel bakış"): kampanya, Claude, sağlık ve giriş güvenliği özeti; diğer dashboard'lar aynı klasörde. Özet sayılar `increase()` yerine sayacın aralık başındaki değerinden farkıyla hesaplanır (extrapolation yok); dashboard'ların topladığı sayaçlar süreç açılırken 0'la yayınlanır (`metrics.startAtZero`). Datasource'lar birbirine bağlıdır: Loki `trace_id` → Tempo, Tempo → Loki logları ve Prometheus metrikleri.
   - Saklama: Loki ve Prometheus 7 gün.
 
 ## 10. Uygulama sırası
