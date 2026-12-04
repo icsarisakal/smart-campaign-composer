@@ -276,6 +276,8 @@ Ekran görüntüleri o gün çalışan geliştirme ortamından alındı ([`evide
 | [04-audit-claude](evidence/claude-api/04-audit-claude.png) | Audit log'da Claude'un yazdığı değişiklikler |
 | [05-grafana-claude-call-logs](evidence/claude-api/05-grafana-claude-call-logs.png) | Loki'de `LLM call finished` logları: model, token, maliyet, süre, trace ID |
 
+Kimlik doğrulama eklendikten sonra, 4 Aralık 2026'da gerçek API ile bir koşu daha yapıldı: kampanya, sonuç özeti, Segment Lab ve tema sohbeti için 8 Sonnet 5.5 çağrısı ($0,0897, hepsi ilk denemede kurallara uydu), ardından k6 yük testleri. Dolu Grafana dashboard'ları ve çağrı tablosu [`evidence/grafana-claude-api/`](evidence/grafana-claude-api/RAPOR.md) altında.
+
 Session kayıtlarında da canlı çağrı izni ve sonuçları geçer (`ai-sessions/5ba488df…`, 17:18 UTC civarı; `ai-sessions/ad60f7fe…`, canlı gönderim denemeleri).
 
 ## Gözlemlenebilirlik
@@ -407,7 +409,7 @@ Ortalama, artış ve düşüş aşamalarını da içerir. Bu hızlarda webhook u
 - [DECISIONS.md](DECISIONS.md): Önemli kararlar, alternatifler ve gerekçeler; kararların kimden çıktığı.
 - [docs/design.md](docs/design.md): Bütün tasarım: modüller, veri modeli, DTO'lar, workflow, log stratejisi, Docker.
 - [docs/adr/](docs/adr/README.md): Mimari karar kayıtları (13 ADR).
-- [evidence/](evidence/): Yük testi raporu, gerçek Claude kanıtları, temiz kurulum uçtan uca kaydı, Grafana dashboard görüntüleri.
+- [evidence/](evidence/): Yük testi raporu, gerçek Claude kanıtları, temiz kurulum uçtan uca kaydı, Grafana dashboard görüntüleri (mock ve gerçek Claude ile).
 - [ai-sessions/](docs/ai-sessions.md): AI oturumlarının export'ları.
 - `AGENTS.md` ve `CLAUDE.md`: Bu repoda çalışan AI ajanları için kurallar.
 - [design-system/smart-campaign-composer/MASTER.md](design-system/smart-campaign-composer/MASTER.md): Panelin tasarım sistemi (renk, tipografi, bileşen ve UX kuralları).
