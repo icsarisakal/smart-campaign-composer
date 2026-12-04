@@ -38,7 +38,7 @@
                     "calcs": ["lastNotNull"]
                 },
                 "colorMode": "none",
-                "graphMode": "area"
+                "graphMode": "none"
             },
             "targets": [
                 {
@@ -46,9 +46,10 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum(increase(scc_messages_total{result=\"sent\"}[$__range]))",
+                    "expr": "clamp_min(sum(scc_messages_total{result=\"sent\"}) - (sum(scc_messages_total{result=\"sent\"} offset $__range) or vector(0)), 0)",
                     "refId": "A",
-                    "instant": false
+                    "instant": true,
+                    "range": false
                 }
             ],
             "id": 1
@@ -78,7 +79,7 @@
                     "calcs": ["lastNotNull"]
                 },
                 "colorMode": "none",
-                "graphMode": "area"
+                "graphMode": "none"
             },
             "targets": [
                 {
@@ -86,9 +87,10 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum(increase(scc_messages_total{result=\"failed\"}[$__range]))",
+                    "expr": "clamp_min(sum(scc_messages_total{result=\"failed\"}) - (sum(scc_messages_total{result=\"failed\"} offset $__range) or vector(0)), 0)",
                     "refId": "A",
-                    "instant": false
+                    "instant": true,
+                    "range": false
                 }
             ],
             "id": 2
@@ -166,7 +168,7 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "scc_failed_jobs",
+                    "expr": "max(scc_failed_jobs)",
                     "refId": "A",
                     "instant": false
                 }

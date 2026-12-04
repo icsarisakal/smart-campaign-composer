@@ -38,7 +38,7 @@
                     "calcs": ["lastNotNull"]
                 },
                 "colorMode": "none",
-                "graphMode": "area"
+                "graphMode": "none"
             },
             "targets": [
                 {
@@ -46,9 +46,10 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum(increase(scc_llm_requests_total[$__range]))",
+                    "expr": "clamp_min(sum(scc_llm_requests_total) - (sum(scc_llm_requests_total offset $__range) or vector(0)), 0)",
                     "refId": "A",
-                    "instant": false
+                    "instant": true,
+                    "range": false
                 }
             ],
             "id": 1
@@ -78,7 +79,7 @@
                     "calcs": ["lastNotNull"]
                 },
                 "colorMode": "none",
-                "graphMode": "area"
+                "graphMode": "none"
             },
             "targets": [
                 {
@@ -86,9 +87,10 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum(increase(scc_llm_requests_total{status!=\"succeeded\"}[$__range]))",
+                    "expr": "clamp_min(sum(scc_llm_requests_total{status!=\"succeeded\"}) - (sum(scc_llm_requests_total{status!=\"succeeded\"} offset $__range) or vector(0)), 0)",
                     "refId": "A",
-                    "instant": false
+                    "instant": true,
+                    "range": false
                 }
             ],
             "id": 2
@@ -119,7 +121,7 @@
                     "calcs": ["lastNotNull"]
                 },
                 "colorMode": "none",
-                "graphMode": "area"
+                "graphMode": "none"
             },
             "targets": [
                 {
@@ -127,9 +129,10 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum(increase(scc_llm_cost_usd_total[$__range]))",
+                    "expr": "clamp_min(sum(scc_llm_cost_usd_total) - (sum(scc_llm_cost_usd_total offset $__range) or vector(0)), 0)",
                     "refId": "A",
-                    "instant": false
+                    "instant": true,
+                    "range": false
                 }
             ],
             "id": 3
@@ -159,7 +162,7 @@
                     "calcs": ["lastNotNull"]
                 },
                 "colorMode": "none",
-                "graphMode": "area"
+                "graphMode": "none"
             },
             "targets": [
                 {
@@ -167,9 +170,10 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum(increase(scc_llm_tokens_total[$__range]))",
+                    "expr": "clamp_min(sum(scc_llm_tokens_total) - (sum(scc_llm_tokens_total offset $__range) or vector(0)), 0)",
                     "refId": "A",
-                    "instant": false
+                    "instant": true,
+                    "range": false
                 }
             ],
             "id": 4
@@ -218,7 +222,7 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum by (step, status) (rate(scc_llm_requests_total[5m])) * 60",
+                    "expr": "sum by (step, status) (rate(scc_llm_requests_total[5m])) * 60 > 0",
                     "legendFormat": "{{step}} {{status}}",
                     "refId": "A"
                 }
@@ -265,7 +269,7 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "histogram_quantile(0.5, sum by (le, step) (rate(scc_llm_request_seconds_bucket[15m])))",
+                    "expr": "histogram_quantile(0.5, sum by (le, step) (rate(scc_llm_request_seconds_bucket[15m]))) > 0",
                     "legendFormat": "p50 {{step}}",
                     "refId": "A"
                 },
@@ -274,7 +278,7 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "histogram_quantile(0.95, sum by (le, step) (rate(scc_llm_request_seconds_bucket[15m])))",
+                    "expr": "histogram_quantile(0.95, sum by (le, step) (rate(scc_llm_request_seconds_bucket[15m]))) > 0",
                     "legendFormat": "p95 {{step}}",
                     "refId": "B"
                 }
@@ -325,7 +329,7 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum by (kind) (rate(scc_llm_tokens_total[5m])) * 60",
+                    "expr": "sum by (kind) (rate(scc_llm_tokens_total[5m])) * 60 > 0",
                     "legendFormat": "{{kind}}",
                     "refId": "A"
                 }
@@ -372,7 +376,7 @@
                         "type": "prometheus",
                         "uid": "prometheus"
                     },
-                    "expr": "sum by (model) (rate(scc_llm_cost_usd_total[15m])) * 3600",
+                    "expr": "sum by (model) (rate(scc_llm_cost_usd_total[15m])) * 3600 > 0",
                     "legendFormat": "{{model}}",
                     "refId": "A"
                 }
