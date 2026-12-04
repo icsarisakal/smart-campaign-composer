@@ -18,6 +18,31 @@ var factory = promauto.With(Registry)
 
 func init() {
 	Registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	startAtZero()
+}
+
+// startAtZero exports the series the dashboards add up at 0 from the start. A
+// series that first appears at, say, 1,000 after a burst of sends would make
+// increase() miss that burst, and the overview's totals and delivery rate with it.
+func startAtZero() {
+	channels := []string{"sms", "email"}
+	for _, ch := range channels {
+		for _, result := range []string{"sent", "failed", "retry", "skipped"} {
+			MessagesSent.WithLabelValues(ch, result)
+		}
+		for _, event := range []string{"delivered", "failed", "opened", "clicked", "converted", "unsubscribed"} {
+			WebhookEvents.WithLabelValues(ch, event, "recorded")
+		}
+	}
+	for _, model := range []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "mock"} {
+		for _, step := range []string{"plan", "segment", "content", "theme", "summary"} {
+			for _, status := range []string{"succeeded", "invalid", "failed"} {
+				LLMRequests.WithLabelValues(step, model, status)
+			}
+			LLMDuration.WithLabelValues(step, model)
+		}
+		LLMCost.WithLabelValues(model)
+	}
 }
 
 var (

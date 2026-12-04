@@ -42,7 +42,12 @@ func TestTheMetricsEndpointServesTheDatabaseGauges(t *testing.T) {
 
 	body := client.Get("/api/metrics").AssertOK().Body
 
-	for _, want := range []string{`scc_campaigns{stage="review",status="draft"} 1`, "scc_failed_jobs 0", "scc_llm_requests_total"} {
+	for _, want := range []string{
+		`scc_campaigns{stage="review",status="draft"} 1`, "scc_failed_jobs 0", "scc_llm_requests_total",
+		// Counters the dashboards add up are exported before their first increment.
+		`scc_webhook_events_total{channel="email",event="delivered",outcome="recorded"}`,
+		`scc_llm_requests_total{model="mock",status="invalid",step="summary"} 0`,
+	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrics lack %q", want)
 		}
