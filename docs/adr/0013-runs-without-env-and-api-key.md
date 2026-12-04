@@ -32,6 +32,7 @@ Teslim şartları:
   - Arayüz üstte "Mock Claude modu" uyarısı gösterir.
   - Testler mock'u değil, cevapları elle sıralanan `llm.Fake`'i kullanır; mock'un kendi testleri (`llm_mock_test.go`) çıktının kurallara uyduğunu doğrular.
 - **Güvenilen host'lar:** `TrustHosts`, `APP_URL`'in host'u ile `TRUSTED_HOSTS` listesini kabul eder. Compose bu listeye `app`'i koyar.
+- **Oturum ve cache:** Laravel Go `.env` olmadan oturumu çerezde, cache'i süreç belleğinde tutar. Segment Lab önizlemesinin sonucu çerezi 4 KB'ın üstüne çıkarıp 500'e yol açıyordu; her süreç hız sınırlarını da ayrı sayardı. Compose `SESSION_DRIVER` ve `CACHE_STORE`'u `.env.example`'daki gibi `database` yapar.
 - **E-posta:** Compose içinde her e-posta Mailpit'e gider. Geçici şifreler hiçbir zaman log mailer'ına düşmez.
 
 ## Değerlendirilen seçenekler

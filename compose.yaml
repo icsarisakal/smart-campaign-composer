@@ -26,6 +26,11 @@ x-app: &app
     OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
     MOCK_WEBHOOK_URL: http://app:8000
     OTEL_RESOURCE_ATTRIBUTES: service.namespace=smart-campaign-composer,deployment.environment.name=local
+    # Laravel Go keeps sessions in a cookie and the cache in process memory by default. A
+    # session cookie overflows 4 KB on the Segment Lab's preview, and every process would
+    # count rate limits on its own; both live in Postgres, as in .env.example.
+    SESSION_DRIVER: ${SESSION_DRIVER:-database}
+    CACHE_STORE: ${CACHE_STORE:-database}
     # Without ANTHROPIC_API_KEY the app answers with the built-in mock Claude (llm/mock.go).
     LLM_DRIVER: ${LLM_DRIVER:-anthropic}
     # Inside compose every e-mail (temporary passwords) goes to Mailpit, never to a log.
