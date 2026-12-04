@@ -382,7 +382,7 @@ Ortalama, artış ve düşüş aşamalarını da içerir. Bu hızlarda webhook u
 ## AI ile çalışma
 
 - **[DECISIONS.md](DECISIONS.md):** Teknik kararlar, alternatifleri ve tercih nedenleri. Her kararın kimden çıktığı yazılıdır: kullanıcı, AI'ın önerisi kabul edildi ya da AI'ın önerisi reddedildi. AI'ın hatalarının nasıl yakalandığı da oradadır.
-- **[ai-sessions/](docs/ai-sessions.md):** Bütün Claude Code oturumlarının ham export'ları ve claude.ai planlama oturumunun paylaşım linki.
+- **[ai-sessions/](ai-sessions/README.md):** Bütün Claude Code oturumlarının ham export'ları ve claude.ai planlama oturumunun paylaşım linki.
 - **AI ajanları için kurallar:**
   - `CLAUDE.md` ve `AGENTS.md`.
   - `.claude/hooks/`: geçmişi yeniden yazmayı, `.env` okumayı ve repo dışına çıkmayı engeller; oturumları maskeleyip export eder.
@@ -410,7 +410,7 @@ Ortalama, artış ve düşüş aşamalarını da içerir. Bu hızlarda webhook u
 - [docs/design.md](docs/design.md): Bütün tasarım: modüller, veri modeli, DTO'lar, workflow, log stratejisi, Docker.
 - [docs/adr/](docs/adr/README.md): Mimari karar kayıtları (13 ADR).
 - [evidence/](evidence/): Yük testi raporu, gerçek Claude kanıtları, temiz kurulum uçtan uca kaydı, Grafana dashboard görüntüleri (mock ve gerçek Claude ile).
-- [ai-sessions/](docs/ai-sessions.md): AI oturumlarının export'ları.
+- [ai-sessions/](ai-sessions/README.md): AI oturumlarının export'ları.
 - `AGENTS.md` ve `CLAUDE.md`: Bu repoda çalışan AI ajanları için kurallar.
 - [design-system/smart-campaign-composer/MASTER.md](design-system/smart-campaign-composer/MASTER.md): Panelin tasarım sistemi (renk, tipografi, bileşen ve UX kuralları).
 - `.claude/skills/`: Projeyle gelen Claude Code skill'leri. UI UX Pro Max (`ui-ux-pro-max`, `design-system`, `ui-styling` ve diğerleri) `npx ui-ux-pro-max-cli@2.15.0 init --ai claude` ile kuruldu; tasarım sistemi bunlarla çıkarıldı.
