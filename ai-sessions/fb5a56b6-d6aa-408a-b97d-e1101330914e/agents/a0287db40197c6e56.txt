@@ -1,0 +1,186 @@
+=== USER (sidechain) · 2026-12-03T21:38:57.980Z ===
+Read https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main (and its README at https://raw.githubusercontent.com/nextlevelbuilder/ui-ux-pro-max-skill/main/README.md). Report in detail: (1) exact installation methods for Claude Code (CLI commands like npm/uipro init, plugin marketplace, manual copy — which directory it installs into, project-level vs global); (2) the usage examples shown (prompts, the search.py script commands such as --design-system, --domain, --stack flags, persist options, MASTER.md / pages structure); (3) what it contains (styles count, palettes, font pairings, stacks supported incl. react/tailwind/shadcn); (4) any notes on requirements (python3 etc). Quote command lines exactly.
+
+=== USER (sidechain) · 2026-12-03T21:38:57.988Z ===
+<system-reminder>
+Your final report is delivered through SubagentHandback: when your work is complete, call SubagentHandback({message: <your full report>}). The call ends your run, so make it your last step. Only a SubagentHandback call reaches your caller as your result; plain text you write at the end is not delivered.
+</system-reminder>
+
+=== ASSISTANT (sidechain) · 2026-12-03T21:38:58.991Z ===
+[thinking]
+
+
+=== ASSISTANT (sidechain) · 2026-12-03T21:39:00.589Z ===
+[tool_use: WebFetch] {"url":"https://raw.githubusercontent.com/nextlevelbuilder/ui-ux-pro-max-skill/main/README.md","prompt":"Extract in full detail: all installation methods for Claude Code (exact CLI commands such as npm/npx/uipro init, plugin marketplace commands, manual copy paths and whether project-level or global), all usage examples (prompts, search.py commands with exact flags like --design-system, --domain, --stack, persist options, MASTER.md / pages structure), counts of styles, color palettes, font pairings, supported stacks (react, tailwind, shadcn, etc.), and requirements (python3, node, etc.). Quote command lines exactly."}
+
+=== USER (sidechain) · 2026-12-03T21:39:01.368Z ===
+[tool_result]
+Fetched https://raw.githubusercontent.com/nextlevelbuilder/ui-ux-pro-max-skill/main/README.md from a non-preapproved source (HTTP 200 OK, text/plain, 44631 characters).
+<fetched-web-content>
+# [UI UX Pro Max](https://uupm.cc)
+
+<p align="center">
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.az.md">🇦🇿 Azərbaycanca</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.id.md">🇮🇩 Bahasa Indonesia</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.ja.md">🇯🇵 日本語</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.ko.md">🇰🇷 한국어</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.vi.md">🇻🇳 Tiếng Việt</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.zh.md">🇨🇳 简体中文</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.md">🇺🇸 English</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.uk.md">🇺🇦 Українська</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.fr.md">🇫🇷 Français</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.fa.md">🇮🇷 فارسی</a> |
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/README.tr.md">🇹🇷 Türkçe</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/releases"><img src="https://img.shields.io/github/v/release/nextlevelbuilder/ui-ux-pro-max-skill?style=for-the-badge&color=blue" alt="GitHub Release"></a>
+  <img src="https://img.shields.io/badge/reasoning_rules-194-green?style=for-the-badge" alt="194 Reasoning Rules">
+  <img src="https://img.shields.io/badge/UI_styles-80_searchable-purple?style=for-the-badge" alt="80 searchable UI styles">
+  <img src="https://img.shields.io/badge/python-3.x-yellow?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.x">
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/LICENSE"><img src="https://img.shields.io/github/license/nextlevelbuilder/ui-ux-pro-max-skill?style=for-the-badge&color=green" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/ui-ux-pro-max-cli"><img src="https://img.shields.io/npm/v/ui-ux-pro-max-cli?style=flat-square&logo=npm&label=CLI" alt="npm"></a>
+  <a href="https://www.npmjs.com/package/ui-ux-pro-max-cli"><img src="https://img.shields.io/npm/dm/ui-ux-pro-max-cli?style=flat-square&label=downloads" alt="npm downloads"></a>
+  <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/stargazers"><img src="https://img.shields.io/github/stars/nextlevelbuilder/ui-ux-pro-max-skill?style=flat-square&logo=github" alt="GitHub stars"></a>
+  <a href="https://paypal.me/uiuxpromax"><img src="https://img.shields.io/badge/PayPal-Support%20Development-00457C?style=flat-square&logo=paypal&logoColor=white" alt="PayPal"></a>
+</p>
+
+An AI skill that provides design intelligence for building professional UI/UX across multiple platforms and frameworks.
+
+<p align="center">
+  <a href="https://uupm.cc">
+    <img src="screenshots/website.png" alt="UI UX Pro Max" width="800">
+  </a>
+</p>
+
+<p align="center">
+  <b>If you find this useful, consider supporting the project:</b><br><br>
+  <a href="https://paypal.me/uiuxpromax"><img src="https://img.shields.io/badge/PayPal-Donate-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal Donate"></a>
+</p>
+
+<p align="center">
+  <i>Other projects</i><br>
+  <a href="https://nextlevelbuilder.io">NextLevelBuilder.io</a> | <a href="https://goclaw.sh">GoClaw.sh</a> | <a href="https://agentkit.best">AgentKit.best</a> | <a href="https://tose.sh">TOSE.sh</a>
+</p>
+
+---
+
+<p align="center">
+  <span>Check Out Our New Skill:</span>
+  <br/>
+  <a href="https://github.com/viettranx/3dviz-pro-max" target="_blank">
+    <picture>
+      <sourc
+… [40828 karakter kesildi]
+
+=== ASSISTANT (sidechain) · 2026-12-03T21:39:03.055Z ===
+[thinking]
+
+
+=== ASSISTANT (sidechain) · 2026-12-03T21:39:04.015Z ===
+[tool_use: WebFetch] {"url":"https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main","prompt":"List the top-level directories and files in this repository, and any subfolders relevant to the skill (e.g. src/ui-ux-pro-max, data CSVs, scripts, .claude, cli, templates). Note the names of the data files (e.g. styles.csv, colors, typography, stacks CSVs) if visible. Also report the latest commit message or release info if shown."}
+
+=== USER (sidechain) · 2026-12-03T21:39:12.018Z ===
+[tool_result]
+Fetched https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main from a non-preapproved source (HTTP 200 OK, text/html, 67107 characters, truncated to the first 39926, then a model-extracted summary of the rest).
+<fetched-web-content>
+                                                     GitHub - nextlevelbuilder/ui-ux-pro-max-skill: An AI skill that provides design intelligence for building professional UI/UX across multiple platforms. · GitHub                                                         
+
+[Skip to content](#start-of-content)   
+
+  
+
+      
+
+Navigation Menu
+---------------
+
+[](/)
+
+[Sign in](/login?return_to=https%3A%2F%2Fgithub.com%2Fnextlevelbuilder%2Fui-ux-pro-max-skill%2Ftree%2Fmain)
+
+*   Products
+    
+    *   Platform
+        
+        *   [![](https://github.githubassets.com/assets/platform-025c223913033b6d.webp)![](https://github.githubassets.com/assets/platform-dark-5652b3fee35ced8b.webp)GitHubRepository hosting, code review, and collaboration](https://github.com/platform)
+        *   [![](https://github.githubassets.com/assets/copilot-200a1ebea10c78ed.webp)![](https://github.githubassets.com/assets/copilot-dark-16171b0d3080e70f.webp)CopilotAI coding agent for tasks, projects, and automated work](https://github.com/features/copilot)
+        
+    *   Build & Ship
+        
+        *   [ActionsCI/CD and automation](https://github.com/features/actions)
+        *   [Code QualityQuality analysis, fixes, and enforcement](https://github.com/features/code-quality)
+        *   [CodespacesCloud development environments](https://github.com/features/codespaces)
+        
+    *   Secure
+        
+        *   [Code SecurityVulnerability detection and remediation](https://github.com/security/advanced-security/code-security)
+        *   [Secret ProtectionSecret scanning and leak prevention](https://github.com/security/advanced-security/secret-protection)
+        
+    
+    [All Features](https://github.com/features)
+    
+*   Developers
+    
+    *   Learn
+        
+        *   [Documentation](https://docs.github.com/en)
+        *   [Training](https://learn.github.com/skills)
+        *   [Certifications](https://learn.github.com/credentials)
+        
+    *   Build
+        
+        *   [Build with Copilot](https://github.com/features/ai)
+        *   [Customize Copilot](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-copilot-overview)
+        *   [Integrations](https://github.com/marketplace)
+        
+    *   Explore
+        
+        *   [Trending repos](https://github.com/trending)
+        *   [GitHub Sponsors](https://github.com/open-source/sponsors)
+        *   [Developer articles](https://github.com/resources/articles)
+        
+    *   Changelog
+        
+        *   [![](https://github.githubassets.com/assets/changelog-f3cfe2d3a6b4818b.webp)![](https://github.githubassets.com/assets/changelog-dark-8aa733db00350e61.webp)ChangelogYour source for the latest features, improvements, and fixes across GitHub products, all in one place.](https://github.blog/changelog/)
+        
+    
+*   Businesses
+    
+    *   By Stage
+        
+        *   [Enterprises](https://github.com/enterprise)
+        *   [Small and medium teams](https://github.com/team)
+        *   [Startups](https://github.com/enterprise/startups)
+        *   [Nonprofits](https://github.com/solutions/industry/nonprofits)
+        
+    *   By Industry
+        
+        *   [Healthcare](https://github.com/solutions/industry/healthcare)
+        *   [Financial services](https://github.com/solutions/industry/financial-services)
+        *   [Manufacturing](https://github.com/solutions/industry/manufacturing)
+        *   [Government](https://github.com/solutions/industry/government)
+        *   [See all industries](https://github.com/solutions/industry)
+        
+    *   Evaluate GitHub
+        
+        *   [Why GitHub](https://github.com/why-github)
+        *   [Customer Stories](https://github.com/customer-stories)
+        *   [Business 
+… [37825 karakter kesildi]
+
+=== ASSISTANT (sidechain) · 2026-12-03T21:39:16.020Z ===
+[thinking]
+
+
+=== ASSISTANT (sidechain) · 2026-12-03T21:39:30.040Z ===
+[tool_use: SubagentHandback] {"message":"Report on nextlevelbuilder/ui-ux-pro-max-skill (UI UX Pro Max), MIT licensed.\n\nURLs read:\n- https://raw.githubusercontent.com/nextlevelbuilder/ui-ux-pro-max-skill/main/README.md (full text, HTTP 200)\n- https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main (HTTP 200; the page was truncated at about 40k of 67k characters, and the rest is a model-extracted summary. The file-tree and Prerequisites details below that rely on the summary are marked.)\n\nSource note: both pages are from a non-preapproved source. Quotes below are short command lines, which are reproduced verbatim.\n\n(1) Installation methods for Claude Code\n\nA. Claude Code plugin marketplace (README \"Using Claude Marketplace\"):\n```\n/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill\n/plugin install ui-ux-pro-max@ui-ux-pro-max-skill\n```\nThe README does not say which directory this installs into.\n\nB. GitHub CLI:\n```\ngh skill install nextlevelbuilder/ui-ux-pro-max-skill .claude/skills/ui-ux-pro-max\n```\nThis installs into the project's `.claude/skills/ui-ux-pro-max`.\n\nC. npm CLI (recommended by the README):\n```\nnpm install -g ui-ux-pro-max-cli\n\ncd /path/to/your/project\nuipro init --ai claude\n```\nThe npm package is `ui-ux-pro-max-cli`, and it installs the `uipro` command. The README says older `uipro-cli` releases are stale. Without a global install, the README gives `npx ui-ux-pro-max-cli init --ai claude`.\n\nProject vs global:\n- Project-level (default): `uipro init --ai claude` writes to the project's `.claude/skills/ui-ux-pro-max`. The README's Claude section does not give the exact path, but the manual-removal section says `rm -rf .claude/skills/ui-ux-pro-max   # Claude Code`.\n- Global: `uipro init --ai claude --global` installs to `~/.claude/skills/`.\n\nOther CLI commands from the README:\n```\nuipro versions              # List available versions\nuipro update                # Refresh skill files from installed CLI package\nuipro update --global       # Refresh global skill files from installed CLI package\nuipro init --offline        # Compatibility flag; installs bundled templates\nuipro init --dry-run        # Preview install actions without writing files\nuipro uninstall             # Remove skill (auto-detect platform)\nuipro uninstall --ai claude # Remove specific platform\nuipro uninstall --global    # Remove from global install\n```\nOther `--ai` targets the README lists include cursor, windsurf, antigravity, copilot, kiro, codex, gemini, opencode, and `all`. The README says Claude.ai's upload dialog will not accept the GitHub repo ZIP (more than 200 files).\n\n(2) Usage examples\n\nSkill mode (auto-activates in Claude Code): just chat, for example \"Build a landing page for my SaaS product\". Example prompts listed:\n- \"Build a landing page for my SaaS product\"\n- \"Create a dashboard for healthcare analytics\"\n- \"Design a portfolio website with dark mode\"\n- \"Make a mobile app UI for e-commerce\"\n- \"Build
+… [7203 karakter kesildi]
+
+=== USER (sidechain) · 2026-12-03T21:39:30.207Z ===
+[tool_result]
+{"success":true,"message":"Report delivered to your caller."}
+
