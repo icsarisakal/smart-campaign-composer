@@ -95,6 +95,9 @@ Uzun gerekçeler [docs/adr/](docs/adr/README.md) altındaki 13 ADR'de, tam tasar
 | `git rebase main` isteğim | AI, proje kuralını hatırlatarak reddetti | Rebase yapılmadı | c4dcc826 16:22 |
 | **Teslim öncesi:** temiz kurulumda kampanya sayfası boş açılıyordu. Sayfa, yetki hook'unu layout'taki provider'dan önce çağırıyordu. | Temiz kopyada tarayıcıyla uçtan uca deneme | Yetki, sayfanın kendi prop'larından kurulur hale getirildi | bu oturum |
 | **Teslim öncesi:** `docker compose up` ile (APP_ENV production) mock sağlayıcının webhook'ları ve Prometheus 400 alıyordu (`TrustHosts`) | Aynı deneme: "iletildi" sayıları 0'da kaldı | `TRUSTED_HOSTS` ile servis adı eklendi | bu oturum; ADR-0013 |
+| **Teslim öncesi:** Grafana özetleri gönderilen mesajı eksik, iletim oranını %111 gösteriyordu | Genel bakış dashboard'u temiz kurulumda denenirken | `increase()` yarıda başlayan bir sayacın ilk patlamasını kaçırıyordu; sayaçlar süreç açılırken 0'la yayınlanıyor, özetler aralık başındaki değerden farkla hesaplanıyor | bu oturum |
+| **Teslim öncesi:** auth'tan sonra k6 okuma senaryosu login sayfasını ölçüp "geçti" diyordu | k6 sonrası uygulama logunda `GET /dashboard 302` sayısı | k6 her iterasyonda çerezleri siliyordu; çerezler korunuyor, kontrol beklenen sayfa bileşenini arıyor | bu oturum |
+| **Teslim öncesi:** `.env` olmadan Segment Lab önizlemesi 500 veriyordu | Grafana kanıtı için temiz kopyada k6 koşusu (segment önizlemelerinin hepsi başarısız) | Laravel Go varsayılanı çerez oturumu; önizleme sonucu 4 KB'ı aşıyordu. Compose `SESSION_DRIVER` ve `CACHE_STORE`'u `.env.example`'daki gibi `database` yapıyor | bu oturum; ADR-0013 |
 
 ## Teslim öncesi (2026-12-04)
 

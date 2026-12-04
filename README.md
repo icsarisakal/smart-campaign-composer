@@ -257,7 +257,7 @@ Uçtan uca doğrulamalar:
   - `.env` ve anahtar olmadan `docker compose up` ve `make test`.
   - Ardından tarayıcıda 15 adım: kurulum, brief'ten gönderilmiş kampanyaya, kullanıcı ekleme, Mailpit'ten geçici şifre, zorunlu şifre değişikliği, yetkisiz sayfada 403, 2FA ve reddedilen tekrar kodu.
   - Script ([`e2e.mjs`](evidence/fresh-install/e2e.mjs)) Playwright konteynerinde çalışır.
-- **Yük testleri:** [`evidence/RAPOR.md`](evidence/RAPOR.md).
+- **Yük testleri:** [`evidence/RAPOR.md`](evidence/RAPOR.md); auth'tan sonraki tam koşunun Grafana görüntüleri [`evidence/grafana/`](evidence/grafana/RAPOR.md).
 - **Gerçek Claude:** Bir sonraki bölümde.
 
 `.claude/hooks/` altında değişiklik yapılırsa ayrıca `.claude/hooks/test-hooks.sh` çalıştırılır.
@@ -294,6 +294,7 @@ Grafana (http://127.0.0.1:3000) kurulu gelir. Datasource'lar ve dashboard'lar pr
 - Log satırındaki `trace_id`'den Tempo'daki trace'e, trace'ten de loglara geçilebilir.
 - Metrikler `scc_` önekiyle yazılır: `scc_messages_total`, `scc_llm_requests_total`, `scc_llm_cost_usd_total`, `scc_queue_jobs`… Tam liste [design.md §8](docs/design.md#8-log-ve-observability)'de.
 - Tarayıcı hataları `/api/client-errors` üzerinden Loki'ye düşer.
+- Beş dashboard'un tam bir koşudan (kurulum, kampanya, 25K mesajlık yük gönderimi, k6 okuma ve webhook testleri) sonraki görüntüleri: [`evidence/grafana/`](evidence/grafana/RAPOR.md).
 - Giriş denemeleri (`Sign-in failed.`, `Two-factor challenge failed.`) kullanıcı ID'siyle loglanır. Şifre ve kod hiçbir zaman loglanmaz.
 
 ## Yük testleri
@@ -406,7 +407,7 @@ Ortalama, artış ve düşüş aşamalarını da içerir. Bu hızlarda webhook u
 - [DECISIONS.md](DECISIONS.md): Önemli kararlar, alternatifler ve gerekçeler; kararların kimden çıktığı.
 - [docs/design.md](docs/design.md): Bütün tasarım: modüller, veri modeli, DTO'lar, workflow, log stratejisi, Docker.
 - [docs/adr/](docs/adr/README.md): Mimari karar kayıtları (13 ADR).
-- [evidence/](evidence/): Yük testi raporu, gerçek Claude kanıtları, temiz kurulum uçtan uca kaydı.
+- [evidence/](evidence/): Yük testi raporu, gerçek Claude kanıtları, temiz kurulum uçtan uca kaydı, Grafana dashboard görüntüleri.
 - [ai-sessions/](docs/ai-sessions.md): AI oturumlarının export'ları.
 - `AGENTS.md` ve `CLAUDE.md`: Bu repoda çalışan AI ajanları için kurallar.
 - [design-system/smart-campaign-composer/MASTER.md](design-system/smart-campaign-composer/MASTER.md): Panelin tasarım sistemi (renk, tipografi, bileşen ve UX kuralları).
