@@ -307,13 +307,23 @@ make k6-reads CAMPAIGN_ID=2 VUS=20 LOAD_EMAIL=... LOAD_PASSWORD=...   # dashboar
 make k6-webhooks RATE=300               # son load-send kampanyasının mesajlarına imzalı olaylar
 ```
 
-`k6-reads` sayfaları açmadan önce bir kullanıcıyla giriş yapar. Bu kullanıcının dashboard, kampanya ve Segment Lab yetkileri olmalı, 2FA'sı kapalı olmalı.
+Yük testleri geliştirme ortamında çalışır (`make dev`): `load-send` komutu kaynaktan çalışır ve dışa aktardığı mesaj ID'lerini k6 host'taki `storage/` klasöründen okur.
+
+`k6-reads` sayfaları açmadan önce her sanal kullanıcı için bir kez giriş yapar ve oturum çerezini koşu boyunca tutar. Bu kullanıcının dashboard, kampanya ve Segment Lab yetkileri olmalı, 2FA'sı kapalı olmalı; ilk kurulumda oluşturulan yönetici yeterlidir. `CAMPAIGN_ID`, `load-send`'in oluşturduğu kampanyanın numarasıdır (kampanya listesinde). Sonuçlar Grafana'daki **Yük testi** dashboard'unda görünür.
 
 `load-send`'i başlatıp gönderim sürerken başka bir terminalde `k6-reads` çalıştırmak, okumaların gönderimle veritabanı için yarışmasını gösterir.
 
 ### Sonuçlar
 
-Ölçümler kimlik doğrulama eklenmeden önce alındı. Ortam: Apple Silicon dizüstü, Docker Desktop, 20.000 sahte müşteri, `QUEUE_CONCURRENCY=4`, mock sağlayıcı olayları açık.
+Aşağıdaki ölçümler kimlik doğrulama eklenmeden önce alındı. Ortam: Apple Silicon dizüstü, Docker Desktop, 20.000 sahte müşteri, `QUEUE_CONCURRENCY=4`, mock sağlayıcı olayları açık.
+
+Auth eklendikten sonra 4 Aralık 2026'da üç senaryo yeniden koşuldu ve eşiklerin hepsi geçti:
+
+- `load-send`: 25.195 mesaj, 4 dk 40 sn; SMS 48,7/sn, e-posta 49,3/sn.
+- `k6-reads`: gönderim bittikten sonra, girişle. Kontrollerin %100'ü geçti, hatalı istek yok. p95: dashboard 619 ms, kampanya sayfası 1,12 sn, segment önizlemesi 414 ms.
+- `k6-webhooks RATE=300`: 24.300 istek, hata yok, p95 3,9 ms.
+
+Kampanya sayfası p95'i ilk ölçümden yüksek çıktı: bu kez sayfa 25.000 mesajlık bir yük kampanyasının sonuçlarıydı.
 
 **Toplu gönderim** (`make load-send`)
 
@@ -382,7 +392,7 @@ Ortalama, artış ve düşüş aşamalarını da içerir. Bu hızlarda webhook u
 - **Yönetici devredilemez.** Tek yönetici var; yönetici rolü başka kullanıcıya devredilemez.
 - **SMTP transport'u yerel içindir.** TLS ve kimlik doğrulama yapmaz, yalnızca Mailpit'e gönderir. Gerçek bir sağlayıcı için Laravel Go'nun Resend/SES mailer'ı seçilmeli.
 - **Mock Claude'un içeriği kalıptır.** Mock, kuralları sağlayan ama sabit kalıplardan oluşan metinler yazar. Plan ve segment kalitesini görmek için gerçek anahtar gerekir.
-- **Ölçümler ve kanıtlar auth'tan önce.** Yük testi ölçümleri ve gerçek Claude ekran görüntüleri kimlik doğrulama eklenmeden önce alındı. Auth'tan sonra k6 senaryoları yeniden koşulmadı; okuma senaryosu girişe göre güncellendi.
+- **Kanıtların bir kısmı auth'tan önce.** Gerçek Claude ekran görüntüleri ve ayrıntılı yük testi raporu (`evidence/RAPOR.md`) kimlik doğrulama eklenmeden önce alındı. Auth'tan sonra yük senaryoları yalnızca özet olarak yeniden koşuldu (yukarıda); ham çıktıları `evidence/`'a eklenmedi.
 - **Frontend unit testi yok.** Frontend tip kontrolü ve lint'ten geçer. Ekranlar ve sunucu arasındaki akış, feature testlerinin Inertia prop kontrolleri ve `evidence/fresh-install/e2e.mjs` ile doğrulanır. E2E script'i `make test`'in parçası değildir; çalışan bir stack ve Playwright konteyneri ister.
 - **Analitik okuma anında hesaplanır.** Yüz binlerce mesajın üzerinde indeks ve kısa süreli cache gerekebilir ([ADR-0009](docs/adr/0009-analytics-on-read.md)).
 - **Yük testi seed müşterilerine yazar.** Yük testi kampanyaları seed müşterilerine mesaj yazar; frekans sınırı 7 gün olan kampanyalar bu müşterileri bir hafta atlar. Gerekirse `make fresh` çalıştırın.

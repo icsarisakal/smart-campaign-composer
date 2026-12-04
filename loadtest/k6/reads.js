@@ -20,6 +20,9 @@ const inertia = {
 };
 
 export const options = {
+    // k6 empties each virtual user's cookie jar between iterations; keep it, so the
+    // session cookie of the one sign-in lasts the whole run.
+    noCookiesReset: true,
     scenarios: {
         dashboard: { executor: 'constant-vus', vus, duration: '1m', exec: 'dashboard' },
         campaign: { executor: 'constant-vus', vus, duration: '1m', exec: 'campaign' },
@@ -59,20 +62,21 @@ function signIn() {
     signedIn = true;
 }
 
-function page(path, name) {
+function page(path, name, component) {
     signIn();
     const res = http.get(`${base}${path}`, { headers: inertia, tags: { name } });
-    check(res, { 'page loaded': (r) => r.status === 200 && r.json('component') !== undefined });
+    // The component name tells a page from the login page a lost session would redirect to.
+    check(res, { 'page loaded': (r) => r.status === 200 && r.json('component') === component });
     sleep(1);
 }
 
 export function dashboard() {
     const days = [7, 30, 90][__ITER % 3];
-    page(`/dashboard?days=${days}`, 'GET /dashboard');
+    page(`/dashboard?days=${days}`, 'GET /dashboard', 'Dashboard/Index');
 }
 
 export function campaign() {
-    page(`/campaigns/${campaignID}`, 'GET /campaigns/{id}');
+    page(`/campaigns/${campaignID}`, 'GET /campaigns/{id}', 'Campaigns/Show');
 }
 
 const cities = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya'];
